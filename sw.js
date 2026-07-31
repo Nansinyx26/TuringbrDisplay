@@ -1,5 +1,5 @@
-// Service Worker — AuraVision PWA (Offline Cache)
-const CACHE_NAME = 'auravision-v1';
+// Service Worker — AuraVision PWA (Offline Cache v2)
+const CACHE_NAME = 'auravision-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,7 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -24,7 +24,15 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Network-first strategy for API calls, cache-first for static assets
+  // Always fetch HTML dynamically first to prevent stale white screen issues
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Network-first for API & external media, cache-first for static assets
   if (event.request.url.includes('/api/') || event.request.url.includes('giphy.com')) {
     event.respondWith(
       fetch(event.request).catch(() => caches.match(event.request))
@@ -35,3 +43,4 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+

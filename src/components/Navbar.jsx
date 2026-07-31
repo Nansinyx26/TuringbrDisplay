@@ -1,5 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Film, Sliders, Palette, Zap, CheckCircle2, Moon, Sun, Activity, Upload, Monitor, Globe, HelpCircle, Layers, Download } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Film, Sliders, Palette, Zap, CheckCircle2, Moon, Sun, Activity, Upload, Monitor, Globe,
+  HelpCircle, Layers, Download, ChevronLeft, ChevronRight, Menu, X
+} from 'lucide-react';
 import { translations } from '../services/i18n';
 
 export const Navbar = ({
@@ -15,6 +18,9 @@ export const Navbar = ({
   const [dbSyncTime, setDbSyncTime] = useState(null);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const navTabsRef = useRef(null);
   const t = translations[lang] || translations.pt;
 
   useEffect(() => {
@@ -25,7 +31,6 @@ export const Navbar = ({
     return () => window.removeEventListener('db-synced', handleDbSynced);
   }, []);
 
-  // Evento PWA para instalar o app no PC/Windows
   useEffect(() => {
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
@@ -63,6 +68,28 @@ export const Navbar = ({
     }
   };
 
+  const handleScrollTabs = (direction) => {
+    if (navTabsRef.current) {
+      navTabsRef.current.scrollBy({ left: direction === 'left' ? -180 : 180, behavior: 'smooth' });
+    }
+  };
+
+  const tabsList = [
+    { id: 'dashboard', label: t.navDashboard, icon: Activity },
+    { id: 'turzxMode', label: t.navTurzxMode, icon: Monitor },
+    { id: 'gallery', label: t.navGallery, icon: Film },
+    { id: 'upload', label: t.navUpload, icon: Upload },
+    { id: 'videoControls', label: t.navControls, icon: Sliders },
+    { id: 'themeStudio', label: t.navStudio, icon: Palette },
+    { id: 'guide', label: 'Guia de Conexão', icon: HelpCircle, isGuide: true },
+    { id: 'hudShowcase', label: 'Arte & HUDs', icon: Layers, isArt: true }
+  ];
+
+  const handleSelectTabFromMenu = (tabId) => {
+    setActiveTab(tabId);
+    setIsMenuOpen(false);
+  };
+
   return (
     <header className="navbar-container">
       <div className="navbar-brand">
@@ -78,63 +105,81 @@ export const Navbar = ({
         </div>
       </div>
 
-      <nav className="nav-tabs">
+      {/* NAVEGAÇÃO DE ABAS COM SETAS ESQUERDA/DIREITA & MENU EXPLORAR */}
+      <div className="nav-tabs-wrapper">
         <button
-          className={`nav-tab-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => setActiveTab('dashboard')}
+          className="nav-scroll-btn left"
+          onClick={() => handleScrollTabs('left')}
+          title="Rolar abas para a esquerda"
         >
-          <Activity size={16} /> {t.navDashboard}
+          <ChevronLeft size={16} />
         </button>
 
-        <button
-          className={`nav-tab-btn ${activeTab === 'turzxMode' ? 'active' : ''}`}
-          onClick={() => setActiveTab('turzxMode')}
-        >
-          <Monitor size={16} /> {t.navTurzxMode}
-        </button>
+        <nav className="nav-tabs" ref={navTabsRef}>
+          {tabsList.map((tab) => {
+            const IconComponent = tab.icon;
+            const isTabActive = activeTab === tab.id;
+            let extraClass = '';
+            if (tab.isGuide) extraClass = 'guide-tab';
+            if (tab.isArt) extraClass = 'art-tab';
+
+            return (
+              <button
+                key={tab.id}
+                className={`nav-tab-btn ${extraClass} ${isTabActive ? 'active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                <IconComponent size={16} /> {tab.label}
+              </button>
+            );
+          })}
+        </nav>
 
         <button
-          className={`nav-tab-btn ${activeTab === 'gallery' ? 'active' : ''}`}
-          onClick={() => setActiveTab('gallery')}
+          className="nav-scroll-btn right"
+          onClick={() => handleScrollTabs('right')}
+          title="Rolar abas para a direita"
         >
-          <Film size={16} /> {t.navGallery}
+          <ChevronRight size={16} />
         </button>
 
+        {/* BOTÃO EXPLORAR TODAS AS ABAS */}
         <button
-          className={`nav-tab-btn ${activeTab === 'upload' ? 'active' : ''}`}
-          onClick={() => setActiveTab('upload')}
+          className="nav-explorer-menu-btn"
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          title="Explorar todas as abas em menu suspenso"
         >
-          <Upload size={16} /> {t.navUpload}
+          <Menu size={16} />
+          <span>Explorar Abas</span>
         </button>
 
-        <button
-          className={`nav-tab-btn ${activeTab === 'videoControls' ? 'active' : ''}`}
-          onClick={() => setActiveTab('videoControls')}
-        >
-          <Sliders size={16} /> {t.navControls}
-        </button>
-
-        <button
-          className={`nav-tab-btn ${activeTab === 'themeStudio' ? 'active' : ''}`}
-          onClick={() => setActiveTab('themeStudio')}
-        >
-          <Palette size={16} /> {t.navStudio}
-        </button>
-
-        <button
-          className={`nav-tab-btn guide-tab ${activeTab === 'guide' ? 'active' : ''}`}
-          onClick={() => setActiveTab('guide')}
-        >
-          <HelpCircle size={16} /> Guia de Conexão
-        </button>
-
-        <button
-          className={`nav-tab-btn art-tab ${activeTab === 'hudShowcase' ? 'active' : ''}`}
-          onClick={() => setActiveTab('hudShowcase')}
-        >
-          <Layers size={16} /> Arte &amp; HUDs
-        </button>
-      </nav>
+        {/* MENU SUSPENSO EXPLORAR ABAS */}
+        {isMenuOpen && (
+          <div className="nav-explorer-dropdown">
+            <div className="dropdown-header">
+              <span>Explorar Todas as Abas</span>
+              <button className="btn-close-dropdown" onClick={() => setIsMenuOpen(false)}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="dropdown-tab-grid">
+              {tabsList.map((tab) => {
+                const IconComp = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    className={`dropdown-tab-item ${activeTab === tab.id ? 'active' : ''}`}
+                    onClick={() => handleSelectTabFromMenu(tab.id)}
+                  >
+                    <IconComp size={16} />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
 
       <div className="navbar-actions">
         {/* Botão Instalar App no PC (PWA) */}

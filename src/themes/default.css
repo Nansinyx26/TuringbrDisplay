@@ -1,0 +1,32 @@
+/* Default / Light Theme */
+:root {
+  --primary: #2563eb;
+  --secondary: #4f46e5;
+
+  --background: #ffffff;
+  --surface: #f8fafc;
+
+  --card: #ffffff;
+  --card-glass: rgba(255, 255, 255, 0.75);
+
+  --text: #0f172a;
+  --text-secondary: #64748b;
+
+  --border: #e2e8f0;
+
+  --shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+
+  --radius: 18px;
+
+  --transition: .35s;
+
+  /* Dynamic Video Controls CSS Variables */
+  --video-opacity: 1;
+  --video-blur: 0px;
+  --video-brightness: 1;
+  --video-saturate: 1;
+  --video-speed: 1;
+  --video-fit: cover;
+  --overlay-bg: rgba(0, 0, 0, 0.35);
+  --overlay-blur: 2px;
+}

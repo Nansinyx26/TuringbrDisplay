@@ -1,0 +1,22 @@
+{
+  "name": "turzx-agent",
+  "version": "1.0.0",
+  "description": "Agente local: sensores + render + serial para a telinha IPS USB",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "sim": "node src/index.js --simulate",
+    "start": "node src/index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.0.3",
+    "omggif": "^1.0.10",
+    "serialport": "^13.0.0",
+    "systeminformation": "^5.33.1",
+    "ws": "^8.21.1"
+  },
+  "type": "module"
+}

@@ -1,0 +1,17 @@
+/* Neon Theme */
+[data-theme="neon"] {
+  --background: #09090b;
+  --surface: #120e24;
+  --card: #18181b;
+  --card-glass: rgba(24, 24, 27, 0.8);
+
+  --primary: #7c3aed;
+  --secondary: #ec4899;
+
+  --text: #ffffff;
+  --text-secondary: #a1a1aa;
+
+  --border: #9333ea;
+
+  --shadow: 0 8px 30px rgba(147, 51, 234, 0.35);
+}

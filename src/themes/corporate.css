@@ -1,0 +1,17 @@
+/* Corporate Theme */
+[data-theme="corporate"] {
+  --background: #0f172a;
+  --surface: #1e293b;
+  --card: #334155;
+  --card-glass: rgba(51, 65, 85, 0.85);
+
+  --primary: #0284c7;
+  --secondary: #38bdf8;
+
+  --text: #f8fafc;
+  --text-secondary: #cbd5e1;
+
+  --border: #475569;
+
+  --shadow: 0 8px 30px rgba(2, 132, 199, 0.25);
+}

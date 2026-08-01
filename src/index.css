@@ -16,11 +16,66 @@
 }
 
 body {
-  background-color: var(--background);
+  /* Base preta fixa: a troca de tema muda cards/acentos, nunca o fundo. */
+  background-color: #000000;
   color: var(--text);
   min-height: 100vh;
-  transition: background-color var(--transition), color var(--transition);
+  transition: color var(--transition);
   overflow-x: hidden;
+}
+
+/* ==========================================================================
+   FUNDO ARTÍSTICO PRETO FIXO (não muda com tema nem com GIF da telinha)
+   ========================================================================== */
+
+#app-art-background {
+  position: fixed;
+  inset: 0;
+  z-index: -999;
+  pointer-events: none;
+  background: #000000;
+  overflow: hidden;
+}
+
+#app-art-background .art-layer {
+  position: absolute;
+  inset: 0;
+}
+
+/* Brilhos frios difusos — a "arte" propriamente dita */
+.art-glow {
+  background:
+    radial-gradient(60% 55% at 18% 12%, rgba(0, 240, 255, 0.16) 0%, transparent 62%),
+    radial-gradient(55% 50% at 82% 8%, rgba(124, 58, 237, 0.16) 0%, transparent 60%),
+    radial-gradient(70% 60% at 50% 108%, rgba(0, 255, 140, 0.10) 0%, transparent 65%),
+    linear-gradient(160deg, #05070d 0%, #000000 55%, #04060b 100%);
+}
+
+/* Malha técnica sutil */
+.art-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px;
+  mask-image: radial-gradient(120% 100% at 50% 0%, #000 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 0%, #000 0%, transparent 78%);
+}
+
+/* Linhas horizontais finas, textura de painel IPS */
+.art-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.022) 0px,
+    rgba(255, 255, 255, 0.022) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  opacity: 0.5;
+}
+
+/* Vinheta: escurece as bordas e garante leitura do conteúdo */
+.art-vignette {
+  background: radial-gradient(120% 90% at 50% 45%, transparent 30%, rgba(0, 0, 0, 0.72) 100%);
 }
 
 /* ==========================================================================
@@ -755,7 +810,12 @@ body {
 .screen-bg-media {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* Os controles de vídeo agora valem para a telinha, não para o painel. */
+  object-fit: var(--video-fit, cover);
+  filter: opacity(var(--video-opacity, 1))
+          blur(var(--video-blur, 0px))
+          brightness(var(--video-brightness, 1))
+          saturate(var(--video-saturate, 1));
 }
 
 .screen-overlay-shade {
@@ -3077,4 +3137,157 @@ input[type="range"] {
   #video-background video {
     filter: opacity(0.2) !important;
   }
+}
+
+/* ==========================================================================
+   INSPETOR DE WIDGET — NOME, DICAS E ARTE APLICADA
+   ========================================================================== */
+
+.inspector-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+.inspector-field-group .inline-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspector-field-group .inline-group .inspector-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.clock-custom-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.bezel-art-name {
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+/* Arte aplicada em Arts & HUDs: moldura e telinha assumem a paleta escolhida */
+.turzx-screen-canvas.has-hud-art {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--hud-accent) 45%, transparent),
+    inset 0 0 32px color-mix(in srgb, var(--hud-accent) 18%, transparent);
+}
+
+.turzx-screen-canvas.has-hud-art .hud-clock-box,
+.turzx-screen-canvas.has-hud-art .mini-graph-box,
+.turzx-screen-canvas.has-hud-art .mini-value-box {
+  border-color: color-mix(in srgb, var(--hud-accent) 55%, transparent);
+}
+
+.turzx-screen-canvas.has-hud-art .bar-track {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hud-secondary) 35%, transparent);
+}
+
+/* ==========================================================================
+   BIBLIOTECA DE WIDGETS, FILTROS DE FORMATO E GRADE DE 50 FUNDOS
+   ========================================================================== */
+
+.widget-library-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.widget-search {
+  width: 100%;
+}
+
+.widget-category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.category-tab.mini {
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  border-radius: 999px;
+}
+
+/* Lista rolável: 50 blocos não podem empurrar o painel inteiro */
+.widget-library-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.widget-toggle-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.widget-toggle-body strong {
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.widget-toggle-body small {
+  font-size: 0.66rem;
+  color: var(--text-secondary);
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-library-empty {
+  grid-column: 1 / -1;
+  padding: 14px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* Filtro de formato da galeria (GIF / MP4 / imagem) */
+.format-tabs {
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+.format-count {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+.card-format-badge {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(4px);
+}
+
+/* Grade rápida de fundos: 50 miniaturas precisam rolar dentro do painel */
+.quick-bg-selector-grid {
+  max-height: 300px;
+  overflow-y: auto;
 }

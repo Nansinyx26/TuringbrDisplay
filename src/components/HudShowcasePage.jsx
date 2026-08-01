@@ -1,133 +1,13 @@
 import React, { useState } from 'react';
 import { Layers, Zap, Check, Star, Eye, Monitor } from 'lucide-react';
+import { PRESET_GIFS_DATABASE } from '../services/UserPreferences';
+import { HUD_ART_CATALOG, ART_GIF_MAP, HUD_ART_CATEGORIES } from '../services/hudArts';
 
-// ============================================================
-// CATÁLOGO DE ARTES DE HUD — Modelos com prévia CSS pura
-// ============================================================
-const HUD_ART_CATALOG = [
-  {
-    id: 'cyber-rog',
-    name: 'Cyber ROG',
-    category: 'Gaming',
-    accent: '#00ff8c',
-    secondary: '#ff0055',
-    description: 'Anéis de telemetria estilo ASUS ROG com verde neon e cantos chanfrados.',
-    style: 'cyber',
-    tags: ['gaming', 'rog', 'neon', 'verde']
-  },
-  {
-    id: 'neon-pulse-violet',
-    name: 'Neon Pulse Violeta',
-    category: 'Synthwave',
-    accent: '#a855f7',
-    secondary: '#ec4899',
-    description: 'Aros roxo e rosa com bloom forte, ideal para fundos synthwave.',
-    style: 'neon',
-    tags: ['synthwave', 'roxo', 'rosa', 'bloom']
-  },
-  {
-    id: 'clean-minimal',
-    name: 'Clean Minimal',
-    category: 'Minimal',
-    accent: '#38bdf8',
-    secondary: '#7dd3fc',
-    description: 'Traço fino sem brilho, máxima legibilidade sobre qualquer fundo.',
-    style: 'minimal',
-    tags: ['minimal', 'clean', 'azul', 'simples']
-  },
-  {
-    id: 'retro-arcade',
-    name: 'Retro Arcade 80s',
-    category: 'Retro',
-    accent: '#ff71ce',
-    secondary: '#01cdfe',
-    description: 'Tipografia fliperama com paleta rosa/ciano dos anos 80.',
-    style: 'retro',
-    tags: ['retro', '80s', 'arcade', 'rosa']
-  },
-  {
-    id: 'matrix-terminal',
-    name: 'Matrix Terminal',
-    category: 'Gaming',
-    accent: '#00ff41',
-    secondary: '#008f11',
-    description: 'Verde mainframe puro, estilo terminal de hacker com dados em cascata.',
-    style: 'cyber',
-    tags: ['matrix', 'hacker', 'verde', 'terminal']
-  },
-  {
-    id: 'space-nebula',
-    name: 'Space Nebula HUD',
-    category: 'Sci-Fi',
-    accent: '#818cf8',
-    secondary: '#60a5fa',
-    description: 'Violeta estelar e azul profundo sobre fundo de nebulosa espacial.',
-    style: 'neon',
-    tags: ['espaço', 'sci-fi', 'nebulosa', 'violeta']
-  },
-  {
-    id: 'military-tactical',
-    name: 'Military Tactical',
-    category: 'Tactical',
-    accent: '#84cc16',
-    secondary: '#a3e635',
-    description: 'Estilo visão noturna militar com verde oliva e crosshair de mira.',
-    style: 'minimal',
-    tags: ['militar', 'tactical', 'verde', 'night-vision']
-  },
-  {
-    id: 'hologram-teal',
-    name: 'Hologram Teal',
-    category: 'Sci-Fi',
-    accent: '#2dd4bf',
-    secondary: '#0d9488',
-    description: 'Projeção holográfica em azul-turquesa com linhas de varredura.',
-    style: 'cyber',
-    tags: ['holograma', 'turquesa', 'sci-fi', 'projeção']
-  },
-  {
-    id: 'vaporwave-sunset',
-    name: 'Vaporwave Sunset',
-    category: 'Aesthetic',
-    accent: '#f472b6',
-    secondary: '#fb923c',
-    description: 'Rosa pastel e laranja pôr do sol, linhas de grade synthwave anos 90.',
-    style: 'retro',
-    tags: ['vaporwave', 'aesthetic', 'rosa', 'laranja']
-  },
-  {
-    id: 'gold-premium',
-    name: 'Gold Premium',
-    category: 'Premium',
-    accent: '#fbbf24',
-    secondary: '#f59e0b',
-    description: 'Dourado luxuoso com gradiente âmbar, visual de painel premium.',
-    style: 'minimal',
-    tags: ['premium', 'dourado', 'luxo', 'âmbar']
-  },
-  {
-    id: 'ice-cold',
-    name: 'Ice Cold System',
-    category: 'Minimal',
-    accent: '#bae6fd',
-    secondary: '#38bdf8',
-    description: 'Azul gelo cristalino com bordas finas e sombras suaves de frosted glass.',
-    style: 'minimal',
-    tags: ['gelo', 'azul', 'frio', 'cristal']
-  },
-  {
-    id: 'blood-red',
-    name: 'Blood Red Gaming',
-    category: 'Gaming',
-    accent: '#ef4444',
-    secondary: '#dc2626',
-    description: 'Vermelho intenso e preto para setup gaming agressivo.',
-    style: 'cyber',
-    tags: ['vermelho', 'gaming', 'agressivo', 'escuro']
-  }
-];
+// O catálogo (53 artes) mora em services/hudArts.js. Reexportado aqui porque
+// o smoke test e outras telas consomem a partir desta página.
+export { HUD_ART_CATALOG, ART_GIF_MAP } from '../services/hudArts';
 
-const CATEGORIES = ['Todos', 'Gaming', 'Synthwave', 'Minimal', 'Retro', 'Sci-Fi', 'Tactical', 'Aesthetic', 'Premium'];
+const CATEGORIES = HUD_ART_CATEGORIES;
 
 // ============================================================
 // Mini HUD Preview — Preview em CSS puro de cada arte
@@ -135,12 +15,12 @@ const CATEGORIES = ['Todos', 'Gaming', 'Synthwave', 'Minimal', 'Retro', 'Sci-Fi'
 function MiniHudPreview({ art, isCyber, isNeon, isRetro }) {
   const { accent, secondary } = art;
 
-  if (art.id === 'matrix-terminal') {
+  if (art.preview === 'terminal') {
     return (
       <div className="hud-art-screen" style={{ background: '#000', fontFamily: 'monospace' }}>
         <div className="matrix-rain-preview">
           {['01001 10101', '11010 00110', '10110 11001', '00111 10100', '11001 01011', '01010 11110'].map((row, i) => (
-            <div key={i} style={{ color: `rgba(0,255,65,${0.9 - i * 0.12})`, fontSize: '8px', letterSpacing: '2px' }}>{row}</div>
+            <div key={i} style={{ color: accent, opacity: 0.9 - i * 0.12, fontSize: '8px', letterSpacing: '2px' }}>{row}</div>
           ))}
         </div>
         <div className="art-hud-overlay">
@@ -162,9 +42,9 @@ function MiniHudPreview({ art, isCyber, isNeon, isRetro }) {
     );
   }
 
-  if (art.id === 'military-tactical') {
+  if (art.preview === 'tactical') {
     return (
-      <div className="hud-art-screen" style={{ background: '#0a1a0a' }}>
+      <div className="hud-art-screen" style={{ background: `radial-gradient(circle at 50% 50%, ${accent}14 0%, #060a08 70%)` }}>
         {/* Crosshair */}
         <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', opacity: 0.5 }}>
           <div style={{ width: '30px', height: '1px', background: accent, position: 'absolute', top: '0', left: '-15px' }} />
@@ -192,21 +72,20 @@ function MiniHudPreview({ art, isCyber, isNeon, isRetro }) {
     );
   }
 
-  if (art.id === 'retro-arcade' || art.id === 'vaporwave-sunset') {
+  if (art.preview === 'arcade') {
     return (
-      <div className="hud-art-screen" style={{ background: art.id === 'vaporwave-sunset' ? 'linear-gradient(180deg,#1a0030 0%,#2d0060 50%,#4a0080 100%)' : '#0d0015' }}>
-        {art.id === 'vaporwave-sunset' && (
-          <div style={{ position: 'absolute', bottom: '20px', left: 0, right: 0, overflow: 'hidden', opacity: 0.4 }}>
-            {[0, 5, 10, 15, 20].map(i => <div key={i} style={{ width: '100%', height: '1px', background: `linear-gradient(90deg,transparent,${secondary},transparent)`, marginBottom: `${i}px` }} />)}
-          </div>
-        )}
+      <div className="hud-art-screen" style={{ background: `linear-gradient(180deg, #0d0015 0%, ${secondary}22 60%, ${accent}18 100%)` }}>
+        {/* grade de perspectiva tingida pela cor secundária da arte */}
+        <div style={{ position: 'absolute', bottom: '20px', left: 0, right: 0, overflow: 'hidden', opacity: 0.4 }}>
+          {[0, 5, 10, 15, 20].map(i => <div key={i} style={{ width: '100%', height: '1px', background: `linear-gradient(90deg,transparent,${secondary},transparent)`, marginBottom: `${i}px` }} />)}
+        </div>
         <div className="art-hud-overlay">
-          <div style={{ textAlign: 'center', fontFamily: art.id === 'retro-arcade' ? 'monospace' : 'inherit' }}>
-            <div style={{ color: accent, fontSize: '18px', fontWeight: 900, textShadow: `0 0 10px ${accent}`, letterSpacing: art.id === 'retro-arcade' ? '2px' : '1px' }}>
-              {art.id === 'retro-arcade' ? 'CPU 067%' : '14:22'}
+          <div style={{ textAlign: 'center', fontFamily: 'monospace' }}>
+            <div style={{ color: accent, fontSize: '18px', fontWeight: 900, textShadow: `0 0 10px ${accent}`, letterSpacing: '2px' }}>
+              CPU 067%
             </div>
             <div style={{ color: secondary, fontSize: '8px', letterSpacing: '1px', marginTop: '2px' }}>
-              {art.id === 'retro-arcade' ? '◄ GPU ►  082%' : `${accent.toUpperCase()} SYSTEM`}
+              ◄ GPU ►  082%
             </div>
           </div>
           <div style={{ display: 'flex', gap: '8px', marginTop: '6px', justifyContent: 'center' }}>
@@ -222,9 +101,9 @@ function MiniHudPreview({ art, isCyber, isNeon, isRetro }) {
     );
   }
 
-  if (art.id === 'gold-premium' || art.id === 'ice-cold') {
+  if (art.preview === 'panel') {
     return (
-      <div className="hud-art-screen" style={{ background: art.id === 'gold-premium' ? 'linear-gradient(135deg,#1a1000,#2a1a00)' : 'linear-gradient(135deg,#001520,#002030)' }}>
+      <div className="hud-art-screen" style={{ background: `linear-gradient(135deg, #05070c 0%, ${accent}1f 100%)` }}>
         <div className="art-hud-overlay">
           <div style={{ textAlign: 'center', marginBottom: '6px' }}>
             <div style={{ color: accent, fontSize: '20px', fontWeight: 900 }}>14:22:05</div>
@@ -364,34 +243,34 @@ function HudArtCard({ art, isApplied, onApply, isFavorite, onToggleFavorite }) {
 // ============================================================
 // PAGE PRINCIPAL
 // ============================================================
-// Map each HUD Art design to a paired background GIF
-const ART_GIF_MAP = {
-  'cyber-rog': 'cyber-city',
-  'neon-pulse-violet': 'neon-tunnel',
-  'clean-minimal': 'circuit-pulse',
-  'retro-arcade': 'synthwave-grid',
-  'matrix-terminal': 'matrix-rain',
-  'space-nebula': 'deep-space',
-  'military-tactical': 'hologram-globe',
-  'hologram-teal': 'reactor-core',
-  'vaporwave-sunset': 'vhs-glitch',
-  'gold-premium': 'aurora-borealis',
-  'ice-cold': 'lofi-rain',
-  'blood-red': 'cyber-city'
-};
-
-export const HudShowcasePage = ({ currentHudStyle, onChangeHudStyle, onApplyVideo, onNavigateToTurzxMode }) => {
+export const HudShowcasePage = ({
+  currentHudStyle,
+  currentArtId,
+  onChangeHudStyle,
+  onApplyHudArt,
+  onApplyVideo,
+  onNavigateToTurzxMode
+}) => {
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [favorites, setFavorites] = useState([]);
-  const [appliedId, setAppliedId] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
 
   const handleApply = (art) => {
-    // 1. Atualizar estilo do HUD
-    onChangeHudStyle(art.style);
-    setAppliedId(art.id);
+    // 1. Arte completa (estilo + cores) vai para o estado global do HUD, senão
+    //    12 artes viravam só 4 estilos e a telinha não mudava de verdade.
+    if (onApplyHudArt) {
+      onApplyHudArt({
+        id: art.id,
+        name: art.name,
+        style: art.style,
+        accent: art.accent,
+        secondary: art.secondary
+      });
+    } else {
+      onChangeHudStyle(art.style);
+    }
 
-    // 2. Aplicar também o GIF de fundo correspondente se a função for passada
+    // 2. Aplicar também o GIF de fundo correspondente
     const suggestedGifId = ART_GIF_MAP[art.id] || 'cyber-city';
     const media = PRESET_GIFS_DATABASE.find(g => g.id === suggestedGifId);
     if (media && onApplyVideo) {
@@ -461,7 +340,7 @@ export const HudShowcasePage = ({ currentHudStyle, onChangeHudStyle, onApplyVide
           <HudArtCard
             key={art.id}
             art={art}
-            isApplied={appliedId === art.id || (currentHudStyle === art.style && appliedId === null)}
+            isApplied={currentArtId ? currentArtId === art.id : currentHudStyle === art.style}
             isFavorite={favorites.includes(art.id)}
             onApply={handleApply}
             onToggleFavorite={toggleFavorite}

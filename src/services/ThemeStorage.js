@@ -1,4 +1,7 @@
-// Service handling LocalStorage, IndexedDB for video blobs, and simulated DB sync
+// LocalStorage (config), IndexedDB (blobs de vídeo) e sincronização com o
+// MongoDB Atlas através da API (server/), configurada pelo .env.
+
+import { CloudSync } from './CloudSync';
 
 const STORAGE_KEY = 'video_theme_dashboard_config';
 const DB_NAME = 'VideoThemeDB';
@@ -53,27 +56,25 @@ export const ThemeStorage = {
     return defaults;
   },
 
-  // Save configuration to local storage and trigger simulated DB sync
+  // Grava local (fonte que a tela lê) e agenda a subida para o banco.
+  // A ordem importa: se a nuvem estiver fora, o painel não pode perder nada.
   saveConfig: (config) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-      // Auto sync to database
-      ThemeStorage.syncToDatabase(config);
     } catch (e) {
       console.error('Failed to save to LocalStorage:', e);
     }
+    ThemeStorage.syncToDatabase(config);
   },
 
-  // Simulated Database API Call (Simulates cloud backend save)
-  syncToDatabase: async () => {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        // Broadcast a custom event so UI can show "Saved to DB" status badge
-        window.dispatchEvent(new CustomEvent('db-synced', { detail: { timestamp: new Date() } }));
-        resolve({ success: true, timestamp: Date.now() });
-      }, 400);
-    });
-  },
+  // Sincroniza com o MongoDB Atlas via API. Sem VITE_API_URL (ou com
+  // VITE_CLOUD_SYNC=false) vira no-op: o painel segue offline-first.
+  syncToDatabase: (config) => CloudSync.agendar(config),
+
+  // Puxa a config da nuvem no boot; null = usar o que já está local.
+  pullFromDatabase: () => CloudSync.iniciar(),
+
+  cloudStatus: () => CloudSync.estadoAtual(),
 
   // Store video file blob into IndexedDB
   saveVideoBlob: async (id, file) => {

@@ -25,6 +25,17 @@ export const TurzxAutoConnectBar = ({ manifest, autoSync, onToggleAutoSync, onEx
     }
   }), []);
 
+  // Porta já autorizada antes reabre sozinha (sem diálogo) depois de um F5.
+  useEffect(() => {
+    let alive = true;
+    TurzxLink.autoConnect().then((ok) => {
+      if (!alive || !ok) return;
+      setConnected(true);
+      setStatus({ type: 'ok', msg: `Telinha reconectada automaticamente (${TurzxLink.activeBaudRate} baud).` });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
   const push = useCallback(async (silent) => {
     if (!TurzxLink.isConnected() || !manifest) return;
     try {
@@ -52,7 +63,10 @@ export const TurzxAutoConnectBar = ({ manifest, autoSync, onToggleAutoSync, onEx
     try {
       await TurzxLink.connect();
       setConnected(true);
-      setStatus({ type: 'ok', msg: 'Conectado via USB-C. Auto-subir ativo para cada troca de tema.' });
+      setStatus({
+        type: 'ok',
+        msg: `Conectado via USB-C a ${TurzxLink.activeBaudRate} baud. Auto-subir ativo para cada troca de tema.`
+      });
     } catch (err) {
       setConnected(false);
       setStatus({ type: err.code === 'CANCELLED' ? 'idle' : 'error', msg: err.message });

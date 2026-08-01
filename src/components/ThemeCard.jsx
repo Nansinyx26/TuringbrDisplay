@@ -13,10 +13,18 @@ export const ThemeCard = ({
   const previewVideoRef = useRef(null);
 
   const isGif = item.isGif || item.type === 'gif' || item.url?.endsWith('.gif');
+  const isImage = item.isImage || item.type === 'image' || /\.(jpe?g|png|webp)$/i.test(item.url || '');
+  // Só entra <video> quando a mídia é mesmo vídeo — os itens do pacote têm
+  // prévia em JPG, e apontar um <video> para JPG deixava o card em branco.
+  const isVideo = !isGif && !isImage
+    && (['mp4', 'webm'].includes(item.type) || /\.(mp4|webm)$/i.test(item.url || ''));
+  const previewSrc = item.previewUrl || item.url;
+  const previewIsImage = /\.(gif|jpe?g|png|webp)$/i.test(previewSrc || '') || isGif || isImage;
+  const formatBadge = isGif ? 'GIF' : isImage ? 'IMG' : (item.type || '').toUpperCase();
 
   const handleMouseEnter = () => {
     setIsHovered(true);
-    if (!isGif && previewVideoRef.current && !reducedMotion) {
+    if (isVideo && previewVideoRef.current && !reducedMotion) {
       previewVideoRef.current.currentTime = 0;
       previewVideoRef.current.play().catch(console.warn);
     }
@@ -24,7 +32,7 @@ export const ThemeCard = ({
 
   const handleMouseLeave = () => {
     setIsHovered(false);
-    if (!isGif && previewVideoRef.current) {
+    if (isVideo && previewVideoRef.current) {
       previewVideoRef.current.pause();
     }
   };
@@ -36,31 +44,32 @@ export const ThemeCard = ({
       onMouseLeave={handleMouseLeave}
     >
       <div className="card-media-wrapper">
-        {isGif ? (
+        {isVideo && isHovered && !reducedMotion ? (
+          <video
+            ref={previewVideoRef}
+            src={item.url}
+            muted
+            loop
+            playsInline
+            className="card-preview-video"
+          />
+        ) : previewIsImage ? (
           <img
-            src={item.previewUrl || item.url}
+            src={previewSrc}
             alt={item.title}
             className="card-preview-video"
             loading="lazy"
             decoding="async"
             style={{ objectFit: 'cover' }}
           />
-        ) : !reducedMotion && isHovered ? (
-          <video
-            ref={previewVideoRef}
-            src={item.previewUrl || item.url}
-            muted
-            loop
-            playsInline
-            className="card-preview-video"
-          />
         ) : (
           <div className="card-thumbnail-placeholder" style={{ background: getCategoryGradient(item.category) }}>
-            {isGif ? <ImageIcon className="card-play-icon" size={28} /> : <Play className="card-play-icon" size={28} />}
+            {isGif || isImage ? <ImageIcon className="card-play-icon" size={28} /> : <Play className="card-play-icon" size={28} />}
           </div>
         )}
 
         <div className="card-badge">{item.category}</div>
+        {formatBadge && <div className="card-format-badge">{formatBadge}</div>}
         {item.resolution && <div className="card-badge-right">{item.resolution}</div>}
 
         <button

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { ThemeCard } from './ThemeCard';
-import { CATEGORIES } from '../services/UserPreferences';
+import { CATEGORIES, MEDIA_FORMATS } from '../services/UserPreferences';
 import { MediaFetchService } from '../services/MediaFetchService';
 import { Search, Upload, Link as LinkIcon, Film, Plus, RefreshCw, Database, Loader, Key, HardDrive } from 'lucide-react';
 import { ThemeStorage } from '../services/ThemeStorage';
@@ -16,6 +16,7 @@ export const VideoSelector = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todos');
+  const [selectedFormat, setSelectedFormat] = useState('all');
   const [urlInput, setUrlInput] = useState('');
   const [isAddingUrl, setIsAddingUrl] = useState(false);
   const [onlineGifs, setOnlineGifs] = useState([]);
@@ -87,6 +88,8 @@ export const VideoSelector = ({
       const haystack = `${v.title} ${v.category} ${v.tags || ''}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
+    // Cada cena existe em GIF, MP4 e imagem — o filtro evita ver a mesma arte 3×.
+    if (selectedFormat !== 'all' && (v.format || v.type) !== selectedFormat) return false;
     if (selectedCategory === 'Todos') return true;
     if (selectedCategory === 'Favoritos') return favorites.includes(v.id);
     if (selectedCategory === 'Meus Vídeos') return Boolean(v.isCustom);
@@ -252,6 +255,19 @@ export const VideoSelector = ({
             {cat}
           </button>
         ))}
+      </div>
+
+      <div className="category-tabs format-tabs">
+        {MEDIA_FORMATS.map((fmt) => (
+          <button
+            key={fmt.id}
+            className={`category-tab mini ${selectedFormat === fmt.id ? 'active' : ''}`}
+            onClick={() => setSelectedFormat(fmt.id)}
+          >
+            {fmt.label}
+          </button>
+        ))}
+        <span className="format-count">{uniqueFiltered.length} fundos</span>
       </div>
 
       {isLoadingOnline && (

@@ -13,10 +13,70 @@ npm run lint
 npm run smoke      # smoke test de render de todas as abas
 ```
 
+## Banco de dados (.env)
+
+O painel salva a configuração (tema, fundo, HUD, widgets) em **três camadas**:
+
+| Camada | Onde | Papel |
+|---|---|---|
+| `localStorage` | navegador | fonte que a tela lê — funciona offline |
+| `IndexedDB` | navegador | blobs dos vídeos enviados por você |
+| **MongoDB Atlas** | via API em [`server/`](server/) | cópia na nuvem, sobrevive a limpar o navegador e acompanha você em outra máquina |
+
+O front **nunca** fala com o Mongo direto. Ele chama a API, e só o servidor
+enxerga a `MONGODB_URI`:
+
+```
+painel (VITE_API_URL)  →  API Express (server/.env → MONGODB_URI)  →  Atlas
+```
+
+```bash
+cp .env.example .env         # painel  — só valores públicos
+cp server/.env.example server/.env   # API — MONGODB_URI, JWT, Cloudinary
+
+cd server && npm ci && npm run indexes && npm run dev   # API em :3000
+npm run dev                                             # painel em :5173
+```
+
+| Variável (painel) | Para que serve |
+|---|---|
+| `VITE_API_URL` | URL base da API (`http://localhost:3000/api/v1`). **Vazio = modo offline**, sem nuvem. |
+| `VITE_CLOUD_SYNC` | `false` desliga a sincronização mesmo com a API no ar. |
+| `VITE_DEVICE_NAME` | rótulo desta máquina junto da config salva. |
+| `VITE_SYNC_DEBOUNCE_MS` | espera antes de subir alterações (padrão 1500 ms). |
+
+> **Tudo que começa com `VITE_` vai para dentro do bundle e é público.** Senha do
+> Atlas, `JWT_ACCESS_SECRET` e `CLOUDINARY_URL` ficam **apenas** em `server/.env`.
+> Se `VITE_API_URL` apontar para `localhost` e a página estiver publicada, o
+> [ApiClient](src/services/ApiClient.js) desliga a nuvem sozinho em vez de tentar
+> falar com o `localhost` de quem visita.
+
+Como funciona na prática ([CloudSync.js](src/services/CloudSync.js)):
+
+- **Offline-first** — grava local primeiro; a nuvem é cópia. API fora do ar não
+  trava nem perde nada, e o badge da barra mostra `Offline`.
+- **Lê antes de escrever** — no boot puxa a config da nuvem; as gravações ficam
+  represadas até essa leitura terminar, senão o estado inicial local
+  sobrescreveria a config boa que está no banco.
+- **Escrita agrupada** — trocar de tema dispara vários `setState`; sobe uma vez
+  só, depois do debounce.
+- **Identidade** — um UUID por navegador (`turzx_device_id` no localStorage).
+  Enquanto o login não existe (Fase 2 da API), é ele que separa a config deste
+  PC da de outro.
+
+Rotas usadas: `GET|PUT|DELETE /api/v1/config/:dispositivoId` — ver
+[server/src/routes/config.routes.js](server/src/routes/config.routes.js).
+
 ## Pacote de mídia nativo
 
-Os 13 fundos animados ficam em `public/gifs/`, gerados localmente em
-**480×320 com loop perfeito** — o app não depende de nenhuma CDN.
+O pacote nativo tem **50 cenas**, cada uma em **três formatos**, todas geradas
+localmente em **480×320 com loop perfeito** — o app não depende de nenhuma CDN.
+
+| Formato | Pasta | Peso | Quando usar |
+|---|---|---|---|
+| GIF animado | `public/gifs/` | ~38 MB | compatibilidade máxima (telinha e navegador) |
+| Vídeo MP4 | `public/videos/` | ~8 MB | fundo animado leve no navegador |
+| Imagem JPG | `public/images/` | ~1,3 MB | custo zero de CPU; também é a miniatura da galeria |
 
 > Isso foi uma correção, não uma escolha estética: as fontes usadas antes estão
 > mortas. O Mixkit devolve **403** em hotlink (todos os MP4 do banco antigo), a
@@ -26,22 +86,24 @@ Os 13 fundos animados ficam em `public/gifs/`, gerados localmente em
 Para regenerar ou editar as cenas:
 
 ```bash
-python tools/generate_gif_pack.py
+npm run media                  # 50 cenas × GIF + MP4 + JPG (~1,2 min)
+npm run gifs                   # só os GIFs
+npm run media:catalog          # reescreve src/services/mediaCatalog.js
+
+python tools/generate_media_pack.py --scenes cyber-city,matrix-rain
+python tools/generate_media_pack.py --gif-colors 48 --gif-step 3   # pacote leve
 ```
 
-O script (`numpy` + `Pillow`) desenha cada cena por frame; todas as animações
-usam apenas harmônicas inteiras do tempo, então o último frame emenda no
-primeiro sem salto.
+As cenas vivem em `tools/media_scenes.py` (`numpy` + `Pillow`): cada uma desenha
+frame a frame usando apenas harmônicas inteiras do tempo, então o último frame
+emenda no primeiro sem salto. O MP4 sai por `ffmpeg` direto do pipe (sem PNG
+temporário); sem `ffmpeg` no PATH o script grava só GIF + JPG.
 
-| Cena | Categoria | Cena | Categoria |
-|---|---|---|---|
-| `cyber-city` | Cyberpunk | `aurora-borealis` | Natureza |
-| `matrix-rain` | Cyberpunk | `ocean-waves` | Natureza |
-| `synthwave-grid` | Retro | `deep-space` | Espaço |
-| `vhs-glitch` | Retro | `lofi-rain` | Relaxamento |
-| `neon-tunnel` | Abstrato | `fireplace` | Relaxamento |
-| `reactor-core` | Tecnologia | `circuit-pulse` | Tecnologia |
-| `hologram-globe` | Tecnologia | | |
+O índice consumido pelo painel (`src/services/mediaCatalog.js`) é **gerado** a
+partir do catálogo Python — assim o app nunca aponta para um fundo inexistente.
+
+Categorias: Cyberpunk (5), Tecnologia (12), Retro (5), Espaço (4), Abstrato (11),
+Natureza (7), Relaxamento (6).
 
 ### Busca online (opcional)
 
@@ -53,9 +115,14 @@ fica desativada e o app avisa — em vez de fingir que carregou.
 
 Na aba **Modo Telinha 3.5"**:
 
-- **4 modelos de HUD** — Cyber, Neon Pulse, Clean Minimal, Retro Arcade.
-- **8 blocos de telemetria** ligáveis um a um (relógio, rede, anel de CPU, anel
-  de GPU, núcleo central, barra de RAM, ventoinha, nome do fundo).
+- **4 modelos de HUD** base — Cyber, Neon Pulse, Clean Minimal, Retro Arcade —
+  e **53 artes de HUD** prontas na aba Arts & HUDs (paleta + desenho + fundo
+  pareado, aplicados de uma vez na telinha).
+- **Biblioteca de 50 widgets** com busca e filtro por categoria (CPU, GPU,
+  Memória, Armazenamento, Rede, Refrigeração, Energia, Sistema, Jogos,
+  Decorativo). Ligar um bloco o coloca na telinha; arraste para posicionar.
+- **34 sensores** disponíveis por widget (temperaturas, clocks, watts, tensões,
+  disco, rede, ping, bomba/água, bateria, uptime, FPS, frametime…).
 - **Prévia 1:1**: a tela do mockup tem exatamente 480×320 px, então o que
   aparece é o que a telinha mostra.
 - **13 combos prontos** de HUD + GIF pareados.
@@ -107,6 +174,8 @@ src/
   services/     UserPreferences (banco de mídia/temas/HUD), ThemeStorage,
                 TurzxLink (ponte USB), MediaFetchService (Giphy opcional), i18n
   themes/       CSS por tema + themeManager, videoManager
-public/gifs/    pacote nativo 480×320
-tools/          generate_gif_pack.py, smoke.mjs
+  services/     mediaCatalog (gerado), hudArts (53 artes de HUD)
+public/gifs/    50 GIFs 480×320    public/videos/  50 MP4    public/images/  50 JPG
+tools/          media_scenes.py (50 cenas), generate_media_pack.py,
+                emit_media_catalog.py, generate_pwa_icons.py, smoke.mjs
 ```

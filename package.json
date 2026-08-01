@@ -11,7 +11,9 @@
     "deploy": "gh-pages -d dist",
     "lint": "oxlint",
     "smoke": "node tools/smoke.mjs",
-    "gifs": "python tools/generate_gif_pack.py",
+    "media": "python tools/generate_media_pack.py",
+    "media:catalog": "python tools/emit_media_catalog.py",
+    "gifs": "python tools/generate_media_pack.py --only gif",
     "preview": "vite preview"
   },
   "dependencies": {

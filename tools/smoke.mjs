@@ -28,6 +28,7 @@ const { VideoControlsPanel } = await load('/src/components/VideoControlsPanel.js
 const { ThemePreview } = await load('/src/components/ThemePreview.jsx');
 const { ThemeSelector } = await load('/src/components/ThemeSelector.jsx');
 const { TurzxLink } = await load('/src/services/TurzxLink.js');
+const { HudShowcasePage, HUD_ART_CATALOG, ART_GIF_MAP } = await load('/src/components/HudShowcasePage.jsx');
 
 const noop = () => {};
 let failures = 0;
@@ -71,6 +72,10 @@ check('Editor de tema', () => renderToString(React.createElement(ThemePreview, {
 check('Seletor de temas', () => renderToString(React.createElement(ThemeSelector, {
   currentTheme: 'dark', onSelectThemePreset: noop
 })));
+check('Arts & HUDs', () => renderToString(React.createElement(HudShowcasePage, {
+  currentHudStyle: 'cyber', currentArtId: null,
+  onChangeHudStyle: noop, onApplyHudArt: noop, onApplyVideo: noop, onNavigateToTurzxMode: noop
+})));
 
 console.log('\n[2] Regressão: config antiga no localStorage (sem `hud`/`accessibility`)');
 store.set('video_theme_dashboard_config', JSON.stringify({
@@ -91,6 +96,23 @@ for (const model of HUD_MODELS) {
   })));
 }
 
+console.log('\n[3b] Arte aplicada de Arts & HUDs chega na telinha');
+check('Telinha com arte aplicada', () => renderToString(React.createElement(TurzxDisplayMode, {
+  currentVideo: DEFAULT_PREFERENCES.video,
+  hud: {
+    ...DEFAULT_PREFERENCES.hud,
+    style: HUD_ART_CATALOG[0].style,
+    art: {
+      id: HUD_ART_CATALOG[0].id,
+      name: HUD_ART_CATALOG[0].name,
+      style: HUD_ART_CATALOG[0].style,
+      accent: HUD_ART_CATALOG[0].accent,
+      secondary: HUD_ART_CATALOG[0].secondary
+    }
+  },
+  onChangeHudStyle: noop, onToggleHudWidget: noop, onToggleAutoSync: noop, onApplyVideo: noop
+})));
+
 console.log('\n[4] Todos os blocos de HUD desligados (layout vazio não pode quebrar)');
 check('HUD sem widgets', () => renderToString(React.createElement(TurzxDisplayMode, {
   currentVideo: DEFAULT_PREFERENCES.video,
@@ -99,10 +121,22 @@ check('HUD sem widgets', () => renderToString(React.createElement(TurzxDisplayMo
 })));
 
 console.log('\n[5] Integridade do banco de mídia');
-const ids = new Set(PRESET_VIDEOS_DATABASE.map((v) => v.id));
+// Combos e artes referenciam a CENA (id do pacote), não a variante de formato.
+const ids = new Set(PRESET_VIDEOS_DATABASE.map((v) => v.sceneId || v.id));
 let bad = 0;
 for (const v of PRESET_VIDEOS_DATABASE) {
-  if (!v.url.startsWith('/gifs/')) { console.log(`  FAIL url não-local: ${v.id} -> ${v.url}`); bad++; }
+  if (!/^\/(gifs|videos|images)\//.test(v.url)) {
+    console.log(`  FAIL url não-local: ${v.id} -> ${v.url}`); bad++;
+  }
+  if (!v.previewUrl?.startsWith('/images/')) {
+    console.log(`  FAIL prévia fora do pacote: ${v.id} -> ${v.previewUrl}`); bad++;
+  }
+}
+// Os três formatos precisam existir para as 50 cenas.
+const perFormat = { gif: 0, mp4: 0, jpg: 0 };
+for (const v of PRESET_VIDEOS_DATABASE) perFormat[v.format] = (perFormat[v.format] || 0) + 1;
+if (new Set(Object.values(perFormat)).size !== 1) {
+  console.log(`  FAIL formatos desbalanceados: ${JSON.stringify(perFormat)}`); bad++;
 }
 for (const c of READY_HUD_GIF_THEMES) {
   if (!ids.has(c.gifId)) { console.log(`  FAIL combo "${c.id}" aponta pro GIF inexistente "${c.gifId}"`); bad++; }
@@ -111,8 +145,27 @@ for (const c of READY_HUD_GIF_THEMES) {
 for (const t of prefs.PRESET_THEMES_DATABASE) {
   if (!ids.has(t.suggestedVideo)) { console.log(`  FAIL tema "${t.id}" sugere GIF inexistente "${t.suggestedVideo}"`); bad++; }
 }
+// Cada arte de HUD precisa de um GIF pareado existente — o "Aplicar" da aba
+// Arts & HUDs depende disso para montar o fundo na telinha.
+for (const art of HUD_ART_CATALOG) {
+  const gifId = ART_GIF_MAP[art.id];
+  if (!gifId) { console.log(`  FAIL arte "${art.id}" sem GIF pareado`); bad++; }
+  else if (!ids.has(gifId)) { console.log(`  FAIL arte "${art.id}" aponta pro GIF inexistente "${gifId}"`); bad++; }
+}
+// Cada widget da biblioteca precisa apontar para um sensor existente.
+for (const w of prefs.WIDGET_LIBRARY) {
+  if (w.field && !prefs.SENSOR_BY_ID[w.field]) {
+    console.log(`  FAIL widget "${w.id}" usa sensor inexistente "${w.field}"`); bad++;
+  }
+}
 failures += bad;
-console.log(`  ${bad === 0 ? 'OK  ' : 'FAIL'} ${PRESET_VIDEOS_DATABASE.length} fundos, ${READY_HUD_GIF_THEMES.length} combos, ${prefs.PRESET_THEMES_DATABASE.length} temas — ${bad} referências quebradas`);
+console.log(
+  `  ${bad === 0 ? 'OK  ' : 'FAIL'} ${PRESET_VIDEOS_DATABASE.length} fundos `
+  + `(${perFormat.gif} gif / ${perFormat.mp4} mp4 / ${perFormat.jpg} img), `
+  + `${READY_HUD_GIF_THEMES.length} combos, ${prefs.PRESET_THEMES_DATABASE.length} temas, `
+  + `${HUD_ART_CATALOG.length} artes, ${prefs.WIDGET_LIBRARY.length} widgets, `
+  + `${prefs.SENSOR_FIELDS.length} sensores — ${bad} referências quebradas`
+);
 
 console.log('\n[6] Manifesto enviado à telinha');
 const manifest = TurzxLink.buildManifest({
@@ -121,11 +174,20 @@ const manifest = TurzxLink.buildManifest({
   hudLayout: DEFAULT_PREFERENCES.hud.layout,
   hudModel: HUD_MODELS[0]
 });
+// Todo bloco ligado no layout precisa virar um campo de telemetria — contar
+// aqui em vez de fixar um número evita quebrar ao ganhar/perder um widget.
+const expectedFields = Object.values(DEFAULT_PREFERENCES.hud.layout).filter(Boolean).length;
 const okManifest =
   manifest.device.resolution === '480x320' &&
   manifest.background.file === 'cyber-city.gif' &&
-  manifest.telemetry.fields.length === 8;
-if (!okManifest) { failures++; console.log('  FAIL manifesto inesperado:', JSON.stringify(manifest.device), manifest.background.file); }
+  manifest.telemetry.fields.length === expectedFields;
+if (!okManifest) {
+  failures++;
+  console.log(
+    '  FAIL manifesto inesperado:', JSON.stringify(manifest.device), manifest.background.file,
+    `${manifest.telemetry.fields.length}/${expectedFields} campos`
+  );
+}
 else console.log(`  OK   ${manifest.device.resolution}, fundo ${manifest.background.file}, ${manifest.telemetry.fields.length} campos de telemetria`);
 
 await server.close();

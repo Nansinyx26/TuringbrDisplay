@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
-import { VideoBackground } from './components/VideoBackground';
+import { StaticArtBackground } from './components/StaticArtBackground';
 import { VideoSelector } from './components/VideoSelector';
 import { UploadPanel } from './components/UploadPanel';
 import { VideoControlsPanel } from './components/VideoControlsPanel';
@@ -14,6 +14,7 @@ import { ThemeStorage } from './services/ThemeStorage';
 import { DEFAULT_PREFERENCES, PRESET_VIDEOS_DATABASE, PRESET_THEMES_DATABASE } from './services/UserPreferences';
 import { TurzxLink } from './services/TurzxLink';
 import { themeManager } from './themes/themeManager';
+import { videoManager } from './themes/videoManager';
 import { translations } from './services/i18n';
 
 import { Film, Sparkles, RotateCcw, Cpu, Layers, Monitor } from 'lucide-react';
@@ -34,6 +35,30 @@ export default function App() {
     themeManager.setCustomVariables(config.customColors);
     ThemeStorage.saveConfig(config);
   }, [config]);
+
+  // Opacidade/blur/brilho do vídeo agora afetam a prévia da telinha (o painel
+  // tem arte preta fixa), então as variáveis precisam ser aplicadas aqui.
+  useEffect(() => {
+    videoManager.applyVideoStyles(config.video);
+  }, [config.video]);
+
+  // Puxa a config do MongoDB Atlas (via API) uma vez, no boot. Enquanto essa
+  // leitura não termina, o CloudSync segura as gravações — senão o estado
+  // inicial local sobrescreveria a config boa que está na nuvem.
+  useEffect(() => {
+    let vivo = true;
+    ThemeStorage.pullFromDatabase()
+      .then((remota) => {
+        if (!vivo || !remota) return;
+        setConfig((prev) => {
+          const mesclada = ThemeStorage.mergeWithDefaults(remota, DEFAULT_PREFERENCES);
+          // Blob de vídeo local não existe na outra máquina: mantém o atual.
+          return prev.video?.isCustom ? { ...mesclada, video: prev.video } : mesclada;
+        });
+      })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
 
   // Blob URLs não sobrevivem ao reload: reidrata o vídeo enviado pelo usuário
   // a partir do IndexedDB. Roda só na montagem, por isso lê o estado inicial.
@@ -71,12 +96,15 @@ export default function App() {
         // preserva os ajustes de reprodução (opacidade, blur, velocidade...)
         ...prev.video,
         id: videoItem.id,
+        sceneId: videoItem.sceneId || videoItem.id,
         title: videoItem.title,
         category: videoItem.category,
         url: videoItem.url,
         previewUrl: videoItem.previewUrl || videoItem.url,
         type: videoItem.type,
+        format: videoItem.format || videoItem.type,
         isGif: videoItem.isGif || videoItem.type === 'gif' || false,
+        isImage: videoItem.isImage || videoItem.type === 'image' || false,
         isCustom: videoItem.isCustom || false,
         isLocal: videoItem.isLocal || false,
         resolution: videoItem.resolution || null
@@ -89,7 +117,22 @@ export default function App() {
   };
 
   const handleChangeHudStyle = (styleId) => {
-    setConfig(prev => ({ ...prev, hud: { ...prev.hud, style: styleId } }));
+    // Trocar o estilo à mão descarta a arte da aba Arts & HUDs: sem isso o
+    // nome/cores da arte ficariam mentindo sobre o que está na telinha.
+    setConfig(prev => ({ ...prev, hud: { ...prev.hud, style: styleId, art: null } }));
+  };
+
+  // Aplica uma arte inteira (estilo + paleta) vinda da aba Arts & HUDs
+  const handleApplyHudArt = (art) => {
+    if (!art) return;
+    setConfig(prev => ({
+      ...prev,
+      hud: { ...prev.hud, style: art.style, art },
+      history: [
+        { theme: `HUD ${art.name}`, videoTitle: prev.video.title, timestamp: Date.now() },
+        ...prev.history.slice(0, 9)
+      ]
+    }));
   };
 
   const handleToggleHudWidget = (widgetId) => {
@@ -214,11 +257,9 @@ export default function App() {
 
   return (
     <div className="app-layout">
-      {/* 1. GPU Accelerated Video Background Layer (z-index: -999) */}
-      <VideoBackground
-        videoSettings={config.video}
-        accessibility={config.accessibility}
-      />
+      {/* 1. Arte preta fixa do painel (z-index: -999).
+             O GIF/vídeo escolhido é tema da TELINHA, não do site. */}
+      <StaticArtBackground />
 
       {/* 2. Top Navigation Bar (z-index: 100) */}
       <Navbar
@@ -431,7 +472,9 @@ export default function App() {
           <div className="glass-card tab-content-card">
             <HudShowcasePage
               currentHudStyle={config.hud.style}
+              currentArtId={config.hud.art?.id || null}
               onChangeHudStyle={handleChangeHudStyle}
+              onApplyHudArt={handleApplyHudArt}
               onApplyVideo={handleApplyVideo}
               onNavigateToTurzxMode={() => setActiveTab('turzxMode')}
             />

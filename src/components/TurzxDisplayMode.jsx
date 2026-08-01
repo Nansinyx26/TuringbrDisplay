@@ -6,8 +6,14 @@ import {
 import {
   READY_HUD_GIF_THEMES,
   PRESET_GIFS_DATABASE,
+  PRESET_MP4_DATABASE,
+  PRESET_IMAGES_DATABASE,
   HUD_MODELS,
-  HUD_WIDGETS
+  HUD_WIDGETS,
+  SENSOR_FIELDS,
+  SENSOR_BY_ID,
+  WIDGET_LIBRARY,
+  WIDGET_CATEGORIES
 } from '../services/UserPreferences';
 import { TurzxLink } from '../services/TurzxLink';
 import { ThemeStorage } from '../services/ThemeStorage';
@@ -18,27 +24,22 @@ const WIDGET_DISPLAY_MODELS = [
   { id: 'bar', name: '📊 Barra Horizontal (Progress Bar)', icon: Sliders },
   { id: 'value', name: '🔢 Valor Numérico Destaque', icon: Activity },
   { id: 'graph', name: '📈 Gráfico de Histórico', icon: BarChart2 },
-  { id: 'clock', name: '🕒 Relógio / Data', icon: Clock }
+  { id: 'clock', name: '🕒 Relógio / Data', icon: Clock },
+  { id: 'text', name: '🏷️ Texto Fixo / Etiqueta', icon: Palette }
 ];
 
-const SENSOR_FIELD_OPTIONS = [
-  { id: 'cpuTemp',    label: 'CPU Temp (°C)',         unit: '°C',   max: 100 },
-  { id: 'cpuUsage',  label: 'CPU Load (%)',           unit: '%',    max: 100 },
-  { id: 'gpuTemp',   label: 'GPU Temp (°C)',          unit: '°C',   max: 110 },
-  { id: 'gpuUsage',  label: 'GPU Load (%)',           unit: '%',    max: 100 },
-  { id: 'ramPercent',label: 'RAM Uso (%)',            unit: '%',    max: 100 },
-  { id: 'ramUsed',   label: 'RAM Usada (GB)',         unit: 'GB',   max: 64  },
-  { id: 'fanSpeed',  label: 'Cooler FAN (RPM)',       unit: 'RPM',  max: 3000},
-  { id: 'fps',       label: 'Taxa de Quadros (FPS)',  unit: 'FPS',  max: 240 },
-  { id: 'netDl',     label: 'Rede Download (MB/s)',   unit: 'MB/s', max: 500 },
-  { id: 'netUl',     label: 'Rede Upload (MB/s)',     unit: 'MB/s', max: 100 }
-];
+// GIF e JPG entram como <img>; só MP4/WebM viram <video>.
+const isStaticMedia = (media) =>
+  Boolean(media?.isGif || media?.isImage)
+  || ['gif', 'image', 'jpg', 'png', 'webp'].includes(media?.type)
+  || /\.(gif|jpe?g|png|webp)$/i.test(media?.url || '');
+
+// Nome curto sugerido para um sensor — usado quando o widget ainda não tem
+// nome escolhido à mão pelo usuário.
+const getSensorShortName = (fieldId) => SENSOR_BY_ID[fieldId]?.short || '';
 
 // Retorna unidade e max para um campo de sensor
-const getSensorMeta = (fieldId) => {
-  const meta = SENSOR_FIELD_OPTIONS.find((o) => o.id === fieldId);
-  return meta || { unit: '', max: 100 };
-};
+const getSensorMeta = (fieldId) => SENSOR_BY_ID[fieldId] || { unit: '', max: 100 };
 
 // Formata o valor do telemetry para exibição
 const formatSensorValue = (value, fieldId) => {
@@ -55,6 +56,41 @@ const calcPercent = (value, fieldId) => {
   return Math.min(100, Math.max(0, (value / max) * 100));
 };
 
+// Estado inicial dos 50 widgets da biblioteca (posição, modelo e cor padrão).
+// Todos existem sempre; o layout do HUD decide quais aparecem na telinha.
+const buildInitialWidgets = () => WIDGET_LIBRARY.reduce((acc, w) => {
+  acc[w.id] = {
+    id: w.id,
+    type: w.type,
+    field: w.field || '',
+    label: w.label,
+    text: w.text || '',
+    color: w.color,
+    x: w.x,
+    y: w.y
+  };
+  return acc;
+}, {});
+
+// Telemetria simulada da prévia: cada sensor anda dentro da própria faixa.
+const buildInitialTelemetry = () => SENSOR_FIELDS.reduce((acc, s) => {
+  const [min, max] = s.sim;
+  acc[s.id] = Math.round(((min + max) / 2) * 10) / 10;
+  return acc;
+}, {});
+
+const driftTelemetry = (prev) => {
+  const next = { ...prev };
+  SENSOR_FIELDS.forEach((s) => {
+    const [min, max] = s.sim;
+    const span = max - min;
+    const step = (Math.random() - 0.5) * span * 0.18;
+    const value = Math.min(max, Math.max(min, (prev[s.id] ?? (min + max) / 2) + step));
+    next[s.id] = span > 20 ? Math.round(value) : Math.round(value * 10) / 10;
+  });
+  return next;
+};
+
 export const TurzxDisplayMode = ({
   currentVideo,
   hud,
@@ -68,20 +104,14 @@ export const TurzxDisplayMode = ({
   const [toastMsg, setToastMsg] = useState(null);
   const [usbConnected, setUsbConnected] = useState(TurzxLink.isConnected());
 
-  // Estado dos widgets customizados (posições X, Y e modelos visuais)
-  const [widgetsState, setWidgetsState] = useState({
-    clock: { id: 'clock', type: 'clock', x: 270, y: 12, size: 16, color: '#00f0ff' },
-    network: { id: 'network', type: 'value', field: 'netDl', x: 12, y: 12, label: 'DL/UL', color: '#38bdf8' },
-    cpu: { id: 'cpu', type: 'gauge', field: 'cpuTemp', x: 25, y: 70, label: 'CPU', color: '#00ff8c' },
-    core: { id: 'core', type: 'value', field: 'gpuTemp', x: 175, y: 70, label: 'GPU TEMP', color: '#00f0ff' },
-    gpu: { id: 'gpu', type: 'gauge', field: 'gpuUsage', x: 325, y: 70, label: 'GPU', color: '#ff0055' },
-    fps: { id: 'fps', type: 'value', field: 'fps', x: 195, y: 175, label: 'FPS', color: '#fbbf24' },
-    ram: { id: 'ram', type: 'bar', field: 'ramPercent', x: 20, y: 245, label: 'RAM', color: '#a855f7' },
-    bgtag: { id: 'bgtag', type: 'value', field: 'fanSpeed', x: 260, y: 248, label: 'FAN RPM', color: '#94a3b8' }
-  });
+  // Estado dos 50 widgets da biblioteca (posições X, Y, modelo, cor e nome)
+  const [widgetsState, setWidgetsState] = useState(buildInitialWidgets);
 
   const [selectedWidgetId, setSelectedWidgetId] = useState(null);
   const [draggingWidget, setDraggingWidget] = useState(null);
+  const [widgetCategory, setWidgetCategory] = useState('Todos');
+  const [widgetSearch, setWidgetSearch] = useState('');
+  const [bgFormat, setBgFormat] = useState('gif');
   const canvasRef = useRef(null);
 
   // Monitorar conexão USB em tempo real
@@ -105,15 +135,36 @@ export const TurzxDisplayMode = ({
     }
   };
 
-  // Telemetria simulada para a prévia do navegador
-  const [telemetry, setTelemetry] = useState({
-    cpuTemp: 42, cpuUsage: 35, gpuTemp: 48, gpuUsage: 52,
-    ramUsed: 10.8, ramTotal: 32, ramPercent: 34, netDl: 84.2, netUl: 12.5, fanSpeed: 1450, fps: 144
-  });
+  // Telemetria simulada para a prévia do navegador (o agente do PC substitui
+  // esses valores quando a telinha está conectada de verdade).
+  const [telemetry, setTelemetry] = useState(buildInitialTelemetry);
 
   const hudStyle = hud.style;
   const layout = hud.layout;
-  const hudModel = HUD_MODELS.find((m) => m.id === hudStyle) || HUD_MODELS[0];
+  const hudArt = hud.art || null;
+  const baseModel = HUD_MODELS.find((m) => m.id === hudStyle) || HUD_MODELS[0];
+
+  // A arte escolhida em Arts & HUDs manda nas cores; sem arte, vale o modelo.
+  const hudModel = useMemo(() => (
+    hudArt
+      ? { ...baseModel, name: hudArt.name, accent: hudArt.accent, secondary: hudArt.secondary, artId: hudArt.id }
+      : baseModel
+  ), [hudArt, baseModel]);
+
+  // Ao aplicar uma arte, os widgets assumem a paleta dela — exceto os que o
+  // usuário pintou à mão no inspetor.
+  useEffect(() => {
+    if (!hudArt) return;
+    setWidgetsState((prev) => {
+      const next = {};
+      Object.values(prev).forEach((w, index) => {
+        next[w.id] = w.customColor
+          ? w
+          : { ...w, color: index % 2 === 0 ? hudArt.accent : hudArt.secondary };
+      });
+      return next;
+    });
+  }, [hudArt]);
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
@@ -121,19 +172,7 @@ export const TurzxDisplayMode = ({
   }, []);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setTelemetry((prev) => ({
-        ...prev,
-        cpuTemp: Math.min(85, Math.max(35, prev.cpuTemp + Math.floor(Math.random() * 5) - 2)),
-        cpuUsage: Math.min(100, Math.max(10, prev.cpuUsage + Math.floor(Math.random() * 7) - 3)),
-        gpuTemp: Math.min(90, Math.max(38, prev.gpuTemp + Math.floor(Math.random() * 5) - 2)),
-        gpuUsage: Math.min(100, Math.max(15, prev.gpuUsage + Math.floor(Math.random() * 9) - 4)),
-        fanSpeed: Math.min(2600, Math.max(900, prev.fanSpeed + Math.floor(Math.random() * 121) - 60)),
-        fps: Math.min(240, Math.max(60, prev.fps + Math.floor(Math.random() * 7) - 3)),
-        netDl: parseFloat(Math.max(1, prev.netDl + Math.random() * 10 - 5).toFixed(1)),
-        netUl: parseFloat(Math.max(0.5, prev.netUl + Math.random() * 3 - 1.5).toFixed(1))
-      }));
-    }, 2000);
+    const interval = setInterval(() => setTelemetry(driftTelemetry), 2000);
     return () => clearInterval(interval);
   }, []);
 
@@ -208,7 +247,16 @@ export const TurzxDisplayMode = ({
       fundo: manifest.background.file || manifest.background.title || 'circuit-pulse.gif',
       widgets: Object.values(widgetsState)
         .filter((w) => layout[w.id])
-        .map((w) => ({ id: w.id, type: w.type, field: w.field, x: w.x, y: w.y }))
+        .map((w) => ({
+          id: w.id,
+          type: w.type,
+          field: w.field,
+          label: w.label || '',
+          text: w.text || '',
+          color: w.color,
+          x: w.x,
+          y: w.y
+        }))
     };
     setJsonText(JSON.stringify(jsonObj, null, 2));
     setJsonError(null);
@@ -248,9 +296,20 @@ export const TurzxDisplayMode = ({
         setWidgetsState((prev) => {
           const next = { ...prev };
           parsed.widgets.forEach((w) => {
-            if (next[w.id]) {
-              next[w.id] = { ...next[w.id], type: w.type || next[w.id].type, x: w.x ?? next[w.id].x, y: w.y ?? next[w.id].y };
-            }
+            if (!next[w.id]) return;
+            const current = next[w.id];
+            const hasLabel = typeof w.label === 'string' && w.label.trim().length > 0;
+            next[w.id] = {
+              ...current,
+              type: w.type || current.type,
+              field: w.field ?? current.field,
+              label: hasLabel ? w.label : current.label,
+              customLabel: hasLabel ? true : current.customLabel,
+              text: typeof w.text === 'string' ? w.text : current.text,
+              color: w.color || current.color,
+              x: w.x ?? current.x,
+              y: w.y ?? current.y
+            };
           });
           return next;
         });
@@ -280,16 +339,67 @@ export const TurzxDisplayMode = ({
   // Alterar o modelo do widget selecionado
   const updateSelectedWidget = (key, val) => {
     if (!selectedWidgetId) return;
-    setWidgetsState((prev) => ({
-      ...prev,
-      [selectedWidgetId]: {
-        ...prev[selectedWidgetId],
-        [key]: val
+    setWidgetsState((prev) => {
+      const current = prev[selectedWidgetId];
+      const next = { ...current, [key]: val };
+
+      if (key === 'label') {
+        // Nome digitado à mão passa a mandar: trocar de sensor não o sobrescreve.
+        next.customLabel = val.trim().length > 0;
       }
-    }));
+
+      if (key === 'color') {
+        // Cor manual sobrevive à troca de arte em Arts & HUDs.
+        next.customColor = true;
+      }
+
+      // Trocar o sensor renomeia o widget enquanto o nome ainda for automático.
+      if (key === 'field' && !current.customLabel) {
+        next.label = getSensorShortName(val) || current.label || current.id.toUpperCase();
+      }
+
+      return { ...prev, [selectedWidgetId]: next };
+    });
+  };
+
+  // Devolve o nome do widget ao modo automático (segue o sensor de novo)
+  const resetSelectedWidgetLabel = () => {
+    if (!selectedWidgetId) return;
+    setWidgetsState((prev) => {
+      const current = prev[selectedWidgetId];
+      return {
+        ...prev,
+        [selectedWidgetId]: {
+          ...current,
+          customLabel: false,
+          label: getSensorShortName(current.field) || current.id.toUpperCase()
+        }
+      };
+    });
   };
 
   const selectedWidget = selectedWidgetId ? widgetsState[selectedWidgetId] : null;
+
+  // Biblioteca filtrada por categoria + busca (nome, sensor ou id)
+  const filteredWidgets = useMemo(() => {
+    const term = widgetSearch.trim().toLowerCase();
+    return WIDGET_LIBRARY.filter((w) => {
+      if (widgetCategory !== 'Todos' && w.category !== widgetCategory) return false;
+      if (!term) return true;
+      const sensorLabel = SENSOR_BY_ID[w.field]?.label || '';
+      return `${w.name} ${w.id} ${w.category} ${sensorLabel}`.toLowerCase().includes(term);
+    });
+  }, [widgetCategory, widgetSearch]);
+
+  const activeWidgetCount = useMemo(
+    () => WIDGET_LIBRARY.filter((w) => layout[w.id]).length,
+    [layout]
+  );
+
+  // Fundos rápidos no formato escolhido (as 50 cenas existem nos três)
+  const quickBackgrounds = bgFormat === 'mp4'
+    ? PRESET_MP4_DATABASE
+    : bgFormat === 'jpg' ? PRESET_IMAGES_DATABASE : PRESET_GIFS_DATABASE;
 
   return (
     <div className="turzx-display-mode-container">
@@ -351,7 +461,12 @@ export const TurzxDisplayMode = ({
         <div className="turzx-bezel-stage">
           <div className="turzx-physical-bezel">
             <div className="bezel-header">
-              <span className="bezel-brand">TURZX 3.5" IPS HARDWARE</span>
+              <span className="bezel-brand">
+                TURZX 3.5" IPS HARDWARE
+                {hudArt && (
+                  <em className="bezel-art-name" style={{ color: hudArt.accent }}> · {hudArt.name}</em>
+                )}
+              </span>
               <div className="bezel-header-right">
                 {usbConnected ? (
                   <span className="bezel-status connected" title="Telinha USB Conectada">
@@ -367,12 +482,24 @@ export const TurzxDisplayMode = ({
             </div>
 
             {/* CANVAS INTERATIVO ONDE OS WIDGETS SÃO ARRASTÁVEIS */}
-            <div className={`turzx-screen-canvas hud-${hudStyle}`} ref={canvasRef}>
+            <div
+              className={`turzx-screen-canvas hud-${hudStyle}${hudArt ? ' has-hud-art' : ''}`}
+              ref={canvasRef}
+              style={{ '--hud-accent': hudModel.accent, '--hud-secondary': hudModel.secondary }}
+            >
               <div className="screen-background-layer">
-                {currentVideo.isGif || currentVideo.type === 'gif' || currentVideo.url?.endsWith('.gif') ? (
-                  <img src={currentVideo.url} alt="Screen GIF" className="screen-bg-media" />
+                {isStaticMedia(currentVideo) ? (
+                  <img src={currentVideo.url} alt={currentVideo.title || 'Fundo da telinha'} className="screen-bg-media" />
                 ) : (
-                  <video src={currentVideo.url} autoPlay muted loop playsInline className="screen-bg-media" />
+                  <video
+                    key={currentVideo.url}
+                    src={currentVideo.url}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className="screen-bg-media"
+                  />
                 )}
                 <div className="screen-overlay-shade"></div>
               </div>
@@ -407,7 +534,17 @@ export const TurzxDisplayMode = ({
                         const pct = calcPercent(rawVal, w.field);
                         return (
                           <div className="hud-gauge-card mini-gauge">
-                            <div className="ring-graphic" style={{ '--gauge-pct': `${pct * 3.6}deg`, borderColor: w.color }}>
+                            <div
+                              className="ring-graphic"
+                              style={{
+                                '--gauge-pct': `${pct * 3.6}deg`,
+                                borderColor: w.color,
+                                // O anel usa a cor do widget: é o que faz a arte
+                                // aplicada aparecer de fato na telinha.
+                                background: `conic-gradient(${w.color} ${pct * 3.6}deg, rgba(255,255,255,0.1) 0deg)`,
+                                boxShadow: `0 0 14px ${w.color}55`
+                              }}
+                            >
                               <div className="ring-inner">
                                 <span className="gauge-val" style={{ color: w.color }}>{formatSensorValue(rawVal, w.field)}</span>
                                 <span className="gauge-sub">{w.label || w.id.toUpperCase()}</span>
@@ -436,6 +573,9 @@ export const TurzxDisplayMode = ({
                       {w.type === 'clock' && (
                         <div className="hud-clock-box">
                           <Clock size={12} style={{ color: w.color }} />
+                          {w.customLabel && w.label && (
+                            <span className="clock-custom-label" style={{ color: w.color }}>{w.label}</span>
+                          )}
                           <span>{formattedDate}</span>
                           <strong style={{ color: w.color }}>{formattedTime}</strong>
                         </div>
@@ -444,7 +584,9 @@ export const TurzxDisplayMode = ({
                       {(w.type === 'value' || w.type === 'text') && (
                         <div className="hud-center-core mini-value-box">
                           <span className="core-temp" style={{ color: w.color }}>
-                            {w.field ? formatSensorValue(telemetry[w.field], w.field) : (w.text || '--')}
+                            {w.field
+                              ? formatSensorValue(telemetry[w.field], w.field)
+                              : (w.text || (w.id === 'bgtag' ? currentVideo.title : '--'))}
                           </span>
                           <span className="core-label">{w.label || w.id.toUpperCase()}</span>
                         </div>
@@ -524,11 +666,61 @@ export const TurzxDisplayMode = ({
                   onChange={(e) => updateSelectedWidget('field', e.target.value)}
                 >
                   <option value="">Nenhum / Texto Fixo</option>
-                  {SENSOR_FIELD_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>{opt.label}</option>
+                  {SENSOR_FIELDS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}{opt.unit ? ` (${opt.unit})` : ''}
+                    </option>
                   ))}
                 </select>
               </div>
+
+              {/* 2b. Nome exibido no widget */}
+              <div className="inspector-field-group">
+                <label className="inspector-label" htmlFor="widget-label-input">
+                  Nome exibido no Widget:
+                </label>
+                <div className="inline-group">
+                  <input
+                    id="widget-label-input"
+                    type="text"
+                    className="inspector-input"
+                    maxLength={18}
+                    placeholder={getSensorShortName(selectedWidget.field) || selectedWidget.id.toUpperCase()}
+                    value={selectedWidget.label || ''}
+                    onChange={(e) => updateSelectedWidget('label', e.target.value)}
+                  />
+                  <button
+                    className="btn btn-sm btn-secondary"
+                    title="Voltar ao nome automático do sensor"
+                    onClick={resetSelectedWidgetLabel}
+                  >
+                    Auto
+                  </button>
+                </div>
+                <small className="inspector-hint">
+                  {selectedWidget.customLabel
+                    ? 'Nome fixo: trocar o sensor não altera este texto.'
+                    : 'Nome automático: acompanha o sensor escolhido.'}
+                </small>
+              </div>
+
+              {/* 2c. Texto fixo quando o widget não lê sensor */}
+              {!selectedWidget.field && (selectedWidget.type === 'value' || selectedWidget.type === 'text') && (
+                <div className="inspector-field-group">
+                  <label className="inspector-label" htmlFor="widget-text-input">
+                    Texto Fixo exibido:
+                  </label>
+                  <input
+                    id="widget-text-input"
+                    type="text"
+                    className="inspector-input"
+                    maxLength={14}
+                    placeholder="--"
+                    value={selectedWidget.text || ''}
+                    onChange={(e) => updateSelectedWidget('text', e.target.value)}
+                  />
+                </div>
+              )}
 
               {/* 3. Posição Manual X, Y */}
               <div className="inspector-field-group inline-group">
@@ -578,17 +770,31 @@ export const TurzxDisplayMode = ({
             </div>
           )}
 
-          {/* MISTURA RÁPIDA DE VÍDEOS E GIFS */}
-          <div className="section-header" style={{ marginTop: '16px' }}>
+          {/* MISTURA RÁPIDA DE FUNDOS — 50 cenas em 3 formatos */}
+          <div className="section-header flex-title-between" style={{ marginTop: '16px' }}>
             <div className="flex-title">
               <Film size={16} className="icon-accent" />
-              <h3>Misturar Fundo (GIFs & Vídeos)</h3>
+              <h3>Misturar Fundo ({quickBackgrounds.length})</h3>
             </div>
-            <span className="badge-pill mini">{currentVideo.title}</span>
+            <div className="widget-category-tabs">
+              {[
+                { id: 'gif', label: 'GIF' },
+                { id: 'mp4', label: 'MP4' },
+                { id: 'jpg', label: 'Imagem' }
+              ].map((fmt) => (
+                <button
+                  key={fmt.id}
+                  className={`category-tab mini ${bgFormat === fmt.id ? 'active' : ''}`}
+                  onClick={() => setBgFormat(fmt.id)}
+                >
+                  {fmt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="quick-bg-selector-grid">
-            {PRESET_GIFS_DATABASE.map((media) => {
+            {quickBackgrounds.map((media) => {
               const isSelected = currentVideo.id === media.id || currentVideo.url === media.url;
               return (
                 <div
@@ -605,24 +811,63 @@ export const TurzxDisplayMode = ({
             })}
           </div>
 
-          <div className="section-header" style={{ marginTop: '16px' }}>
+          {/* BIBLIOTECA DE WIDGETS — ligar um bloco o coloca na telinha */}
+          <div className="section-header flex-title-between" style={{ marginTop: '16px' }}>
             <div className="flex-title">
               <Layers size={16} className="icon-accent" />
-              <h3>Blocos de Telemetria do HUD</h3>
+              <h3>Biblioteca de Widgets ({WIDGET_LIBRARY.length})</h3>
+            </div>
+            <span className="badge-pill mini">{activeWidgetCount} na telinha</span>
+          </div>
+
+          <div className="widget-library-toolbar">
+            <input
+              type="search"
+              className="inspector-input widget-search"
+              placeholder="Buscar widget ou sensor…"
+              value={widgetSearch}
+              onChange={(e) => setWidgetSearch(e.target.value)}
+            />
+            <div className="widget-category-tabs">
+              {WIDGET_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  className={`category-tab mini ${widgetCategory === cat ? 'active' : ''}`}
+                  onClick={() => setWidgetCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="hud-widget-list">
-            {HUD_WIDGETS.map((widget) => (
-              <label key={widget.id} className={`hud-widget-toggle ${layout[widget.id] ? 'on' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(layout[widget.id])}
-                  onChange={() => onToggleHudWidget(widget.id)}
-                />
-                <span>{widget.label}</span>
-              </label>
-            ))}
+          <div className="hud-widget-list widget-library-list">
+            {filteredWidgets.map((widget) => {
+              const on = Boolean(layout[widget.id]);
+              const sensor = SENSOR_BY_ID[widget.field];
+              return (
+                <label key={widget.id} className={`hud-widget-toggle ${on ? 'on' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => {
+                      onToggleHudWidget(widget.id);
+                      if (!on) setSelectedWidgetId(widget.id);
+                    }}
+                  />
+                  <span className="widget-toggle-body">
+                    <strong style={{ color: on ? widget.color : undefined }}>{widget.name}</strong>
+                    <small>
+                      {WIDGET_DISPLAY_MODELS.find((m) => m.id === widget.type)?.name.split(' ')[0] || '•'}
+                      {' '}{sensor ? sensor.label : 'Texto fixo'}
+                    </small>
+                  </span>
+                </label>
+              );
+            })}
+            {filteredWidgets.length === 0 && (
+              <p className="widget-library-empty">Nenhum widget encontrado para “{widgetSearch}”.</p>
+            )}
           </div>
 
           {/* EDITOR DE CÓDIGO JSON */}

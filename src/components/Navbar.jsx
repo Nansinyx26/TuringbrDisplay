@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Film, Sliders, Palette, Zap, CheckCircle2, Moon, Sun, Activity, Upload, Monitor, Globe,
-  HelpCircle, Layers, Download, ChevronLeft, ChevronRight, Menu, X
+  HelpCircle, Layers, Download, ChevronLeft, ChevronRight, Menu, X,
+  Cloud, CloudOff, CloudCheck, AlertCircle
 } from 'lucide-react';
 import { translations } from '../services/i18n';
+import { CloudSync } from '../services/CloudSync';
 
 export const Navbar = ({
   activeTab,
@@ -15,7 +17,7 @@ export const Navbar = ({
   lang,
   onToggleLang
 }) => {
-  const [dbSyncTime, setDbSyncTime] = useState(null);
+  const [sync, setSync] = useState(() => CloudSync.estadoAtual());
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -24,9 +26,7 @@ export const Navbar = ({
   const t = translations[lang] || translations.pt;
 
   useEffect(() => {
-    const handleDbSynced = (e) => {
-      setDbSyncTime(e.detail.timestamp);
-    };
+    const handleDbSynced = (e) => setSync(e.detail);
     window.addEventListener('db-synced', handleDbSynced);
     return () => window.removeEventListener('db-synced', handleDbSynced);
   }, []);
@@ -204,10 +204,29 @@ export const Navbar = ({
           <span>{lang === 'pt' ? 'PT-BR' : 'EN-US'}</span>
         </button>
 
-        {/* Sync Status Badge */}
-        <div className="sync-status-badge" title="Auto-salvo no LocalStorage e Banco de Dados">
-          <CheckCircle2 size={14} className="sync-icon" />
-          <span>{dbSyncTime ? t.synced : t.saved}</span>
+        {/* Estado real da sincronização com o MongoDB (via API do .env) */}
+        <div
+          className={`sync-status-badge sync-${sync.status}`}
+          title={`${sync.mensagem}${sync.timestamp ? ` · ${new Date(sync.timestamp).toLocaleTimeString('pt-BR')}` : ''}`}
+        >
+          {sync.status === 'ok' ? (
+            <CloudCheck size={14} className="sync-icon" />
+          ) : sync.status === 'offline' ? (
+            <CloudOff size={14} className="sync-icon" />
+          ) : sync.status === 'erro' ? (
+            <AlertCircle size={14} className="sync-icon" />
+          ) : sync.status === 'aguardando' ? (
+            <Cloud size={14} className="sync-icon" />
+          ) : (
+            <CheckCircle2 size={14} className="sync-icon" />
+          )}
+          <span>
+            {sync.status === 'ok' ? t.synced
+              : sync.status === 'offline' ? 'Offline'
+                : sync.status === 'erro' ? 'Erro'
+                  : sync.status === 'aguardando' ? 'Nuvem…'
+                    : t.saved}
+          </span>
         </div>
 
         {/* Accessibility Reduced Motion Toggle */}

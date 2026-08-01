@@ -1,10 +1,12 @@
 // Service Worker — AuraVision PWA (Offline Cache v2)
-const CACHE_NAME = 'auravision-v2';
+const CACHE_NAME = 'auravision-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './favicon.svg'
+  './favicon.svg',
+  './pwa-192.png',
+  './pwa-512.png'
 ];
 
 self.addEventListener('install', (event) => {

@@ -102,17 +102,63 @@ widgets que já vêm ligados.
 mongorestore --uri="$MONGODB_URI" --drop --gzip --nsInclude='auravision.*' <pasta>
 ```
 
-### Armadilha: `$text` não funciona com `sanitizeFilter`
+### Fase 2 — autenticação
+
+Com Gmail **e/ou** sem Gmail, sempre na mesma conta. 13 rotas em
+[src/routes/auth.routes.js](src/routes/auth.routes.js) + 8 em
+[users.routes.js](src/routes/users.routes.js).
+
+- **Senha**: `argon2id` (compilou nativo; ~110 ms por hash).
+- **Access token**: JWT HS256 de 15 min. O middleware recarrega o usuário do
+  banco a cada requisição — conta banida perde acesso antes do token expirar.
+- **Refresh**: 64 bytes aleatórios, 30 dias, **rotativo**, só o sha256 no banco.
+  Reapresentar um token já revogado derruba a **família inteira**.
+- **Cookie**: `httpOnly`, `Path=/api/v1/auth`. `SameSite=None; Secure` só em
+  produção — em `http://localhost` o navegador descartaria o cookie, então
+  local usa `Lax`. Com `AUTH_REFRESH_TRANSPORT=body` o refresh volta no JSON.
+- **Bloqueio progressivo**: 5 falhas em 15 min → 1 min, 5 min, 15 min.
+- **Vínculo Google**: e-mail novo cria conta verificada; e-mail existente só é
+  vinculado se o Google disser `email_verified: true` — senão qualquer um
+  criaria uma conta Google com e-mail alheio e assumiria a conta local.
+- **Desvincular Google** exige senha definida, senão a conta ficaria sem acesso.
+- **LGPD**: `GET /users/me/export` (sem nada de autenticação, nem em hash) e
+  `DELETE /users/me` com reautenticação obrigatória, anonimização do documento
+  e escolha entre remover os temas ou mantê-los anônimos.
+
+**Sem SMTP configurado nada quebra**: o [mailService](src/services/mailService.js)
+registra o conteúdo do e-mail no log do `pino`, e o link de verificação sai de lá
+em desenvolvimento.
+
+`PUT /users/me/preferencias` é o destino real do `syncToDatabase()` que o painel
+simulava.
+
+### Armadilha: `sanitizeFilter` quebra operador que o SERVIDOR monta
 
 `config/db.js` liga `mongoose.set('sanitizeFilter', true)` (exigência de
-segurança). O efeito colateral é que **`Model.find({ $text: … })` sempre lança**
-`$text is not allowed with sanitizeFilter` — e passar `{ sanitizeFilter: false }`
-nas opções do `find` **não** resolve.
+segurança da seção 9). O efeito colateral não é óbvio: ele age sobre **todo**
+filtro, inclusive os que nós construímos, e não só sobre entrada do usuário.
 
-A busca do feed usa `Theme.aggregate([{ $match: { $text: … } }, …])`, que não
-passa pelo sanitizador. Não é gambiarra: o pipeline `$match → $sort → $limit` já
-é o formato obrigatório pela seção 7. O termo de busca continua validado por zod
-antes de entrar no `$search`.
+| Sintoma | Onde aparece |
+|---|---|
+| `$text is not allowed with sanitizeFilter` | busca do feed |
+| `CastError` estranho em `$gt` / `$in` / `$ne` | validade de token, `$in` de ids |
+
+O que acontece: qualquer valor com chave `$` vira `{ $eq: { $gt: … } }`, e aí o
+cast falha. Passar `{ sanitizeFilter: false }` nas opções do `find` **não**
+resolve.
+
+As duas saídas corretas, ambas em uso:
+
+```js
+// 1) operador montado pelo servidor → marque como confiável
+User.findOne({ 'reset.expiraEm': mongoose.trusted({ $gt: new Date() }) });
+
+// 2) $text → aggregate, que não passa pelo sanitizador
+Theme.aggregate([{ $match: { $text: { $search: termo } } }, …]);
+```
+
+Nenhuma das duas afrouxa a segurança: o valor marcado como `trusted` nunca vem
+do cliente, e o termo de busca é validado por zod antes do `$search`.
 
 Próximas fases: auth (2), publicação (3), feed (4), social (5),
 moderação (6), front (7), deploy (8), Vercel (9).

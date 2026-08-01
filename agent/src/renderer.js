@@ -232,7 +232,7 @@ export class HudRenderer {
           ctx.beginPath();
           pts.forEach((v, i) => {
             const py = y + h - (Math.max(0, Math.min(max, v)) / max) * h;
-            i === 0 ? ctx.moveTo(x, py) : ctx.lineTo(x + i * step, py);
+            if (i === 0) ctx.moveTo(x, py); else ctx.lineTo(x + i * step, py);
           });
           if (widget.fill !== false) {
             ctx.lineTo(x + w, y + h);
@@ -243,7 +243,7 @@ export class HudRenderer {
             ctx.beginPath();
             pts.forEach((v, i) => {
               const py = y + h - (Math.max(0, Math.min(max, v)) / max) * h;
-              i === 0 ? ctx.moveTo(x, py) : ctx.lineTo(x + i * step, py);
+              if (i === 0) ctx.moveTo(x, py); else ctx.lineTo(x + i * step, py);
             });
           }
           ctx.strokeStyle = accent;

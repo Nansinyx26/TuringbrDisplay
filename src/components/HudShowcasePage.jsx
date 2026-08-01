@@ -12,7 +12,7 @@ const CATEGORIES = HUD_ART_CATEGORIES;
 // ============================================================
 // Mini HUD Preview — Preview em CSS puro de cada arte
 // ============================================================
-function MiniHudPreview({ art, isCyber, isNeon, isRetro }) {
+function MiniHudPreview({ art }) {
   const { accent, secondary } = art;
 
   if (art.preview === 'terminal') {

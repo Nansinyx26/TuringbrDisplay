@@ -40,6 +40,26 @@ const userSchema = new mongoose.Schema(
     // Espelho do DEFAULT_PREFERENCES do painel (PUT /users/me/preferencias).
     preferencias: { type: mongoose.Schema.Types.Mixed, default: null },
     ultimoLoginEm: { type: Date, default: null },
+
+    // --- material sensível: select:false em tudo ---------------------------
+    // Tokens ficam como hash. Guardar em campos do usuário em vez de coleção
+    // própria economiza os 512 MB do M0 e some junto com a conta.
+    verificacao: {
+      tokenHash: { type: String, default: null, select: false },
+      expiraEm: { type: Date, default: null, select: false },
+      enviadoEm: { type: Date, default: null, select: false }
+    },
+    reset: {
+      tokenHash: { type: String, default: null, select: false },
+      expiraEm: { type: Date, default: null, select: false }
+    },
+    // Bloqueio progressivo de login (1min → 5min → 15min após 5 falhas).
+    seguranca: {
+      falhasLogin: { type: Number, default: 0, select: false },
+      primeiraFalhaEm: { type: Date, default: null, select: false },
+      bloqueadoAte: { type: Date, default: null, select: false }
+    },
+
     deletedAt: { type: Date, default: null }
   },
   { ...opcoesPadrao, minimize: false }

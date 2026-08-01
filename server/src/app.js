@@ -5,6 +5,7 @@ import express from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
 import mongoSanitize from 'express-mongo-sanitize';
+import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 
 import { logger } from './config/logger.js';
@@ -52,6 +53,9 @@ export function criarApp() {
   // em 4,5 MB de qualquer jeito (por isso o upload vai direto ao storage).
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  // O refresh token chega por cookie httpOnly (ou no body, conforme
+  // AUTH_REFRESH_TRANSPORT).
+  app.use(cookieParser());
 
   app.use(mongoSanitize({ replaceWith: '_' }));
   app.use(hpp());

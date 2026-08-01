@@ -125,11 +125,46 @@ Na aba **Modo Telinha 3.5"**:
   disco, rede, ping, bomba/água, bateria, uptime, FPS, frametime…).
 - **Prévia 1:1**: a tela do mockup tem exatamente 480×320 px, então o que
   aparece é o que a telinha mostra.
-- **13 combos prontos** de HUD + GIF pareados.
+- **50 combos prontos** de HUD + fundo pareados.
 
 Os números de temperatura/uso são **simulados no navegador** — nenhuma API web
-lê sensores de hardware. O manifesto declara os campos, e o agente host é quem
-os preenche com os valores reais no dispositivo.
+lê sensores de hardware. O manifesto declara os campos, e o agente host
+(`agent/`) é quem os preenche com os valores reais no dispositivo.
+
+## Agente do PC (`agent/`)
+
+É o processo que roda na sua máquina: lê os sensores de verdade, decodifica o
+fundo, compõe o HUD do tema exportado pelo painel e empurra os pixels para a
+telinha por serial — mandando **só as faixas que mudaram** entre um quadro e o
+outro (RGB565 + RLE, protocolo próprio em `agent/src/protocol.js`).
+
+```bash
+cd agent && npm install
+
+npm run sim                                       # sem hardware: dispositivo virtual
+node src/index.js --list-ports                    # descobre a porta da telinha
+npm start -- --theme tema.json --port COM5        # telinha de verdade
+node src/index.js --simulate --theme tema.json --frames 40 --out telinha.png
+```
+
+| Flag | Para que serve |
+|---|---|
+| `--simulate` | roda contra o dispositivo virtual, sem telinha plugada |
+| `--theme <arq>` | manifesto `.json` exportado pelo painel (Exportar pacote) |
+| `--port` / `--baud` | porta serial e velocidade (padrão 115200) |
+| `--fps` / `--brightness` | quadros por segundo e brilho |
+| `--out <png>` | grava o que a telinha está mostrando (modo simulado) |
+| `--frames <n>` | para depois de N quadros — é o que a CI usa |
+
+**Nomes de sensor**: o painel fala `cpuUsage`, `netDl`, `diskUsage`; o leitor do
+agente fala `cpuLoad`, `netDown`, `diskPercent`. `agent/src/sensorMap.js` traduz
+os 34 campos e `agent/test/manifest.test.js` **quebra** se o painel ganhar um
+sensor sem tradução — sem isso, o tema chega na telinha com "--" em quase todo
+bloco.
+
+Sensor que o agente não tem como ler (FPS de jogo, watts da fonte, ping) fica
+`null` e aparece como `--`: melhor um traço honesto do que um número inventado.
+No Windows, temperatura de CPU costuma exigir o LibreHardwareMonitor aberto.
 
 ## Transmissão para a telinha
 
@@ -159,10 +194,11 @@ Formato do manifesto:
 
 ## Persistência
 
-`localStorage` para a configuração e `IndexedDB` para os blobs enviados pelo
-usuário. Ao carregar, a config salva é **reconciliada com os padrões atuais**:
-uma config gravada por versão anterior (sem a chave `hud`, por exemplo) não
-derruba mais a renderização.
+`localStorage` para a configuração, `IndexedDB` para os blobs enviados pelo
+usuário e **MongoDB Atlas** via API (veja [Banco de dados (.env)](#banco-de-dados-env)).
+Ao carregar, a config salva é **reconciliada com os padrões atuais**: uma config
+gravada por versão anterior (sem a chave `hud`, por exemplo) não derruba mais a
+renderização.
 
 ## Estrutura
 

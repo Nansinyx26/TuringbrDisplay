@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  Wifi, Clock, Monitor, Send, Sparkles, Check, Layers, Fan, Code, RefreshCw,
-  Usb, Film, Move, Settings, Sliders, Palette, Activity, BarChart2, Radio
+  Clock, Monitor, Send, Sparkles, Check, Layers, Code,
+  Film, Move, Settings, Sliders, Palette, Activity, BarChart2, Radio
 } from 'lucide-react';
 import {
   READY_HUD_GIF_THEMES,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Usb, Cpu, Download, Check, Copy, Terminal, ExternalLink, Zap, ShieldCheck, Play, HelpCircle } from 'lucide-react';
+import { Usb, Cpu, Download, Check, Copy, Zap, ShieldCheck, HelpCircle } from 'lucide-react';
 import { TurzxLink } from '../services/TurzxLink';
 
 export const TurzxGuidePanel = ({ manifest, onExportPackage }) => {

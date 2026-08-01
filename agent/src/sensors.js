@@ -6,14 +6,18 @@
 // vem `null` — o HUD mostra "--" em vez de inventar um número.
 
 import si from 'systeminformation';
+import { comCamposDoPainel } from './sensorMap.js';
 
 const EMPTY = {
   cpuLoad: 0, cpuTemp: null, cpuSpeed: null,
-  gpuLoad: null, gpuTemp: null, gpuVramUsed: null, gpuVramTotal: null,
+  gpuLoad: null, gpuTemp: null, gpuClock: null, gpuVramUsed: null, gpuVramTotal: null,
   ramUsed: 0, ramTotal: 0, ramPercent: 0,
-  diskUsed: 0, diskTotal: 0, diskPercent: 0,
-  netDown: 0, netUp: 0,
+  diskUsed: 0, diskTotal: 0, diskPercent: 0, diskTemp: null, diskRead: null, diskWrite: null,
+  netDown: 0, netUp: 0, ping: null,
   fanSpeed: null,
+  battery: null, processes: null,
+  // Só um hook no jogo (RTSS/PresentMon) sabe estes dois; ficam null aqui.
+  fps: null, frameTime: null,
   uptime: 0
 };
 
@@ -58,19 +62,31 @@ export class SensorReader {
 
   async sample() {
     // Uma falha em qualquer sonda não pode derrubar as outras.
-    const [load, temp, mem, fs, net, graphics, time] = await Promise.all([
+    const [load, temp, mem, fs, net, graphics, time, speed, procs, bateria, io] = await Promise.all([
       si.currentLoad().catch(() => null),
       si.cpuTemperature().catch(() => null),
       si.mem().catch(() => null),
       si.fsSize().catch(() => null),
       si.networkStats().catch(() => null),
       si.graphics().catch(() => null),
-      si.time()
+      si.time(),
+      si.cpuCurrentSpeed().catch(() => null),
+      si.processes().catch(() => null),
+      si.battery().catch(() => null),
+      si.fsStats().catch(() => null)
     ]);
 
     const v = { ...this.values };
 
     if (load) v.cpuLoad = Math.round(load.currentLoad * 10) / 10;
+    if (speed?.avg) v.cpuSpeed = speed.avg;                 // GHz
+    if (procs?.all != null) v.processes = procs.all;
+    if (bateria?.hasBattery) v.battery = bateria.percent;
+    if (Array.isArray(io) ? io.length : io) {
+      const disco = Array.isArray(io) ? io[0] : io;
+      if (disco?.rIO_sec != null) v.diskRead = disco.rIO_sec / 1024 / 1024;
+      if (disco?.wIO_sec != null) v.diskWrite = disco.wIO_sec / 1024 / 1024;
+    }
     // 0 costuma significar "sem provedor de temperatura", não "0 grau"
     if (temp && typeof temp.main === 'number' && temp.main > 0) v.cpuTemp = Math.round(temp.main);
 
@@ -126,7 +142,10 @@ export class SensorReader {
       value == null || Number.isNaN(value) ? '--' : `${value.toFixed(digits)}${suffix}`;
 
     return {
-      raw: v,
+      // `raw` carrega os dois vocabulários: os nomes internos do agente e os
+      // do painel (cpuUsage, netDl, diskUsage…), para um tema exportado do
+      // site funcionar sem tradução no meio do caminho.
+      raw: comCamposDoPainel(v),
       history: this.history,
       text: {
         cpuLoad: n(v.cpuLoad, 0, '%'),

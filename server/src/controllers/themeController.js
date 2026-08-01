@@ -10,8 +10,9 @@ import { Asset } from '../models/Asset.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { responder, responderLista } from '../utils/resposta.js';
-import { ipDaRequisicao, ipHash } from '../utils/ipHash.js';
+import { ipDaRequisicao, ipHash, hashUserAgent } from '../utils/ipHash.js';
 import { auditar } from '../services/authService.js';
+import { registrarDownload } from '../services/socialService.js';
 import {
   assinarUpload,
   confirmarERegistrar,
@@ -412,6 +413,19 @@ export const baixar = asyncHandler(async (req, res) => {
   const tema = await acharTema(req.params.id);
   if (!podeVer(tema, req.usuario)) {
     throw ApiError.naoEncontrado('TEMA_NAO_ENCONTRADO', 'Tema não encontrado.');
+  }
+
+  // Conta 1 por (tema, usuário) ou (tema, ip) a cada 24h. Sem isso um F5 na
+  // página infla o contador que ordena o feed. O autor baixando o próprio tema
+  // também não conta.
+  if (tema.status === 'publicado' && String(tema.autorId) !== String(req.usuario?._id)) {
+    const ip = ipDaRequisicao(req);
+    await registrarDownload({
+      themeId: tema._id,
+      userId: req.usuario?._id ?? null,
+      ipHash: ipHash(ip),
+      userAgentHash: hashUserAgent(req.headers['user-agent'])
+    });
   }
 
   const autor = await User.findById(tema.autorId).lean();

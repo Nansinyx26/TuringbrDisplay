@@ -6,6 +6,7 @@ import { usersRouter } from './users.routes.js';
 import { themesRouter } from './themes.routes.js';
 import { feedRouter } from './feed.routes.js';
 import { jobsRouter } from './jobs.routes.js';
+import { socialRouter } from './social.routes.js';
 
 export const apiRouter = Router();
 
@@ -16,6 +17,6 @@ apiRouter.use(usersRouter);
 apiRouter.use(themesRouter);
 apiRouter.use(feedRouter);
 apiRouter.use(jobsRouter);
+apiRouter.use(socialRouter);
 
-// Os demais recursos entram aqui nas próximas fases:
-//   social (Fase 5) · /admin (Fase 6)
+// Falta: moderação, denúncias e painel admin (Fase 6).

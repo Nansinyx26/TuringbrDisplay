@@ -207,6 +207,37 @@ esperado. Varrer os 500 por cursor leva 322 ms em 10 páginas.
 > ordenações, mas não cria `Comment` nem `Reaction` por trás. Rodar
 > `/jobs/reconcile` no banco semeado zera os dois — é o job funcionando.
 
+### Fase 5 — comentários, reações, favoritos, downloads e notificações
+
+| Rota | Regra |
+|---|---|
+| `GET/POST /themes/:id/comentarios` | 2 níveis; responder a uma resposta ancora na raiz |
+| `PATCH/DELETE /comentarios/:id` | edição livre por 15 min, depois marca "editado"; soft delete |
+| `POST /themes/:id/reacoes` | toggle — o mesmo tipo de novo remove |
+| `DELETE /themes/:id/reacoes/:tipo` | remoção explícita, idempotente |
+| `POST/DELETE /themes/:id/favoritar` | upsert, favoritar duas vezes não duplica |
+| `GET /themes/:id/download` | conta 1 por (tema, usuário\|ip) a cada 24 h |
+| `GET /notificacoes` + `PATCH .../lida` + `PATCH /notificacoes/lidas` | mensagem já montada em pt-BR |
+
+- **Contadores sempre por `$inc` atômico**, nunca ler-somar-gravar: duas reações
+  simultâneas na versão ingênua perderiam uma contagem. O `hotScore` acompanha
+  cada interação e o job diário só reconcilia.
+- **Soft delete de comentário** troca o corpo por "Comentário removido." e
+  esconde o autor, mas mantém o nó — a resposta de outra pessoa continua fazendo
+  sentido no lugar dela.
+- **Notificações**: nunca para quem fez a ação; reações agrupam em
+  "Fulano e mais N reagiram" enquanto não lidas; menção `@handle` limitada a 5
+  por comentário e sem duplicar quem já foi avisado.
+- **Anti-spam**: conta com menos de 24 h ou sem e-mail confirmado fica em 10
+  comentários e 3 temas por dia.
+- **Download em transação**: criar o registro e incrementar o contador caem
+  juntos ou não caem. Verificado contra o Atlas — 4 chamadas seguidas contam 1.
+
+**Os testes agora sobem `MongoMemoryReplSet`, não `MongoMemoryServer`.** Transação
+multi-documento só existe em replica set; num standalone o caminho do download
+cairia sempre no fallback e o teste não provaria nada. A suíte ficou mais lenta
+(~26 s), e é o preço de testar o que roda em produção.
+
 ### Armadilha: contador reconciliado vira N+1 sem querer
 
 A primeira versão do `reconcile` fazia dois `countDocuments` por tema. Com 500

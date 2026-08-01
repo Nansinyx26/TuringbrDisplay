@@ -34,8 +34,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for API & external media, cache-first for static assets
-  if (event.request.url.includes('/api/') || event.request.url.includes('giphy.com')) {
+  // A API NUNCA entra em cache. Servir feed, sessão ou notificação de um cache
+  // offline mostraria dado velho como se fosse atual — e um 401 cacheado
+  // deslogaria a pessoa sem motivo. Falhou, falhou: quem trata é a tela.
+  if (event.request.url.includes('/api/')) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
+
+  // Mídia de terceiros: rede primeiro, cache como rede de segurança.
+  if (event.request.url.includes('giphy.com') || event.request.url.includes('res.cloudinary.com')) {
     event.respondWith(
       fetch(event.request).catch(() => caches.match(event.request))
     );

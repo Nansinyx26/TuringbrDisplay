@@ -9,6 +9,13 @@ import { ThemePreview } from './components/ThemePreview';
 import { TurzxDisplayMode } from './components/TurzxDisplayMode';
 import { TurzxGuidePanel } from './components/TurzxGuidePanel';
 import { HudShowcasePage } from './components/HudShowcasePage';
+import { AuthModal } from './components/AuthModal';
+import { FeedPage } from './pages/FeedPage';
+import { ThemeDetailPage } from './pages/ThemeDetailPage';
+import { PublishPage } from './pages/PublishPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { useAuth } from './context/AuthContext';
+import { useHashRoute } from './hooks/useHashRoute';
 
 import { ThemeStorage } from './services/ThemeStorage';
 import { DEFAULT_PREFERENCES, PRESET_VIDEOS_DATABASE, PRESET_THEMES_DATABASE } from './services/UserPreferences';
@@ -28,7 +35,50 @@ export default function App() {
   const [videos, setVideos] = useState(PRESET_VIDEOS_DATABASE);
   const [activeTab, setActiveTab] = useState('dashboard');
 
+  // Comunidade: modal de login, tema aberto e roteamento por hash.
+  const { comunidadeDisponivel, usuario } = useAuth();
+  const { rota, navegar, limpar: limparRota } = useHashRoute();
+  const [loginAberto, setLoginAberto] = useState(false);
+  const [temaAberto, setTemaAberto] = useState(null);
+
   const t = translations[lang] || translations.pt;
+
+  // Link compartilhado (#/tema/slug) abre direto no detalhe; #/feed e
+  // #/publicar levam para as abas correspondentes.
+  useEffect(() => {
+    if (!rota.nome) return;
+    if (rota.nome === 'tema' && rota.parametro) {
+      setTemaAberto(rota.parametro);
+      setActiveTab('comunidade');
+    } else if (['feed', 'comunidade'].includes(rota.nome)) {
+      setTemaAberto(null);
+      setActiveTab('comunidade');
+    } else if (rota.nome === 'publicar') {
+      setActiveTab('publicar');
+    } else if (rota.nome === 'perfil') {
+      setActiveTab('perfil');
+    }
+  }, [rota]);
+
+  const abrirTema = (tema) => {
+    setTemaAberto(tema.slug ?? tema.id);
+    setActiveTab('comunidade');
+    navegar('tema', tema.slug ?? tema.id);
+  };
+
+  const voltarAoFeed = () => {
+    setTemaAberto(null);
+    navegar('feed');
+  };
+
+  // Aplica um tema da comunidade sobre a config atual do painel.
+  const aplicarTemaDaComunidade = (configImportada) => {
+    themeManager.resetVariables();
+    setConfig(ThemeStorage.mergeWithDefaults(configImportada, DEFAULT_PREFERENCES));
+    setTemaAberto(null);
+    limparRota();
+    setActiveTab('turzxMode');
+  };
 
   useEffect(() => {
     themeManager.setTheme(config.theme);
@@ -271,7 +321,12 @@ export default function App() {
         onToggleTheme={handleQuickThemeToggle}
         lang={lang}
         onToggleLang={handleToggleLang}
+        comunidadeDisponivel={comunidadeDisponivel}
+        usuario={usuario}
+        onAbrirLogin={() => setLoginAberto(true)}
       />
+
+      <AuthModal aberto={loginAberto} aoFechar={() => setLoginAberto(false)} />
 
       {/* 3. Main Dashboard Content Layer (z-index: 1) */}
       <main id="main-content" className="main-content-container">
@@ -422,6 +477,8 @@ export default function App() {
             <UploadPanel
               onApplyVideo={handleApplyVideo}
               onAddCustomVideo={handleAddCustomVideo}
+              config={config}
+              onExigirLogin={() => setLoginAberto(true)}
             />
           </div>
         )}
@@ -464,6 +521,46 @@ export default function App() {
                 const manifest = TurzxLink.buildManifest({ media: config.video, hudStyle: config.hud.style, hudLayout: config.hud.layout });
                 ThemeStorage.downloadJSON(manifest, `turzx-${config.hud.style}-${slug}.json`);
               }}
+            />
+          </div>
+        )}
+
+        {activeTab === 'comunidade' && (
+          <div className="glass-card tab-content-card">
+            {temaAberto ? (
+              <ThemeDetailPage
+                temaId={temaAberto}
+                aoVoltar={voltarAoFeed}
+                aoAplicarNoPainel={aplicarTemaDaComunidade}
+                aoExigirLogin={() => setLoginAberto(true)}
+              />
+            ) : (
+              <>
+                <div className="section-title">
+                  <h2>Comunidade</h2>
+                  <p>Temas publicados por quem também usa a Telinha Turzx 3.5" IPS.</p>
+                </div>
+                <FeedPage aoAbrirTema={abrirTema} aoExigirLogin={() => setLoginAberto(true)} />
+              </>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'publicar' && (
+          <div className="glass-card tab-content-card">
+            <PublishPage
+              config={config}
+              aoExigirLogin={() => setLoginAberto(true)}
+              aoPublicar={(tema) => abrirTema(tema)}
+            />
+          </div>
+        )}
+
+        {activeTab === 'perfil' && (
+          <div className="glass-card tab-content-card">
+            <ProfilePage
+              aoAbrirTema={abrirTema}
+              aoExigirLogin={() => setLoginAberto(true)}
             />
           </div>
         )}

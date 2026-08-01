@@ -29,6 +29,12 @@ const { ThemePreview } = await load('/src/components/ThemePreview.jsx');
 const { ThemeSelector } = await load('/src/components/ThemeSelector.jsx');
 const { TurzxLink } = await load('/src/services/TurzxLink.js');
 const { HudShowcasePage, HUD_ART_CATALOG, ART_GIF_MAP } = await load('/src/components/HudShowcasePage.jsx');
+const { AuthProvider } = await load('/src/context/AuthContext.jsx');
+
+// O painel inteiro roda dentro do AuthProvider (main.jsx). Componentes que
+// usam useAuth precisam do mesmo embrulho aqui — renderizar sem ele quebra de
+// proposito, e e assim que a gente descobre fiacao errada.
+const comAuth = (elemento) => React.createElement(AuthProvider, null, elemento);
 
 const noop = () => {};
 let failures = 0;
@@ -47,7 +53,7 @@ function check(name, fn) {
 }
 
 console.log('\n[1] Render de cada aba');
-check('App (painel principal)', () => renderToString(React.createElement(App)));
+check('App (painel principal)', () => renderToString(comAuth(React.createElement(App))));
 
 check('Modo Telinha / montador de HUD', () => renderToString(React.createElement(TurzxDisplayMode, {
   currentVideo: DEFAULT_PREFERENCES.video,
@@ -61,7 +67,7 @@ check('Galeria', () => renderToString(React.createElement(VideoSelector, {
   onAddCustomVideo: noop, reducedMotion: false
 })));
 
-check('Upload', () => renderToString(React.createElement(UploadPanel, { onApplyVideo: noop, onAddCustomVideo: noop })));
+check('Upload', () => renderToString(comAuth(React.createElement(UploadPanel, { onApplyVideo: noop, onAddCustomVideo: noop }))));
 check('Ajustes de vídeo', () => renderToString(React.createElement(VideoControlsPanel, {
   videoSettings: DEFAULT_PREFERENCES.video, onChange: noop, onReset: noop
 })));
@@ -84,7 +90,7 @@ store.set('video_theme_dashboard_config', JSON.stringify({
   favorites: ['x']
   // sem hud, sem accessibility, sem customColors, sem history
 }));
-check('App com config legada', () => renderToString(React.createElement(App)));
+check('App com config legada', () => renderToString(comAuth(React.createElement(App))));
 store.clear();
 
 console.log('\n[3] Cada modelo de HUD renderiza');

@@ -11,7 +11,13 @@
 //  3. Escrita agrupada: trocar de tema dispara vários setState em sequência —
 //     sobe uma vez só, depois do debounce.
 
-import { ApiClient } from './ApiClient';
+import { ApiClient, Sessao } from './ApiClient';
+
+// Com login, a config passa a ser da CONTA e acompanha a pessoa em qualquer
+// máquina. Sem login, continua sendo do dispositivo (UUID no localStorage).
+// A rota muda; o resto do fluxo — offline-first, ler antes de gravar, debounce
+// — é o mesmo nos dois casos.
+const logado = () => Boolean(Sessao.accessToken());
 
 const DEVICE_KEY = 'turzx_device_id';
 const SYNC_ENABLED = String(import.meta.env.VITE_CLOUD_SYNC ?? 'true').toLowerCase() !== 'false';
@@ -85,6 +91,12 @@ export const CloudSync = {
     }
 
     try {
+      if (logado()) {
+        const dados = await ApiClient.get('/users/me/preferencias');
+        anunciar({ status: 'ok', mensagem: 'Config carregada da sua conta.' });
+        return dados?.preferencias ?? null;
+      }
+
       const dados = await ApiClient.get(`/config/${idDoDispositivo()}`);
       anunciar({
         status: 'ok',
@@ -127,6 +139,13 @@ export const CloudSync = {
     if (!CloudSync.estaLigado() || !config) return false;
 
     try {
+      if (logado()) {
+        // Substitui o syncToDatabase() que o painel só simulava.
+        await ApiClient.put('/users/me/preferencias', { preferencias: config });
+        anunciar({ status: 'ok', mensagem: 'Salvo na sua conta.' });
+        return true;
+      }
+
       const dados = await ApiClient.put(`/config/${idDoDispositivo()}`, {
         config,
         ...(DEVICE_NAME ? { nome: DEVICE_NAME } : {}),

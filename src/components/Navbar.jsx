@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Film, Sliders, Palette, Zap, CheckCircle2, Moon, Sun, Activity, Upload, Monitor, Globe,
   HelpCircle, Layers, Download, ChevronLeft, ChevronRight, Menu, X,
-  Cloud, CloudOff, CloudCheck, AlertCircle
+  Cloud, CloudOff, CloudCheck, AlertCircle, Users, Send, UserCircle
 } from 'lucide-react';
 import { translations } from '../services/i18n';
 import { CloudSync } from '../services/CloudSync';
@@ -15,7 +15,10 @@ export const Navbar = ({
   currentTheme,
   onToggleTheme,
   lang,
-  onToggleLang
+  onToggleLang,
+  comunidadeDisponivel = false,
+  usuario = null,
+  onAbrirLogin
 }) => {
   const [sync, setSync] = useState(() => CloudSync.estadoAtual());
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -74,6 +77,8 @@ export const Navbar = ({
     }
   };
 
+  // Sem API configurada, as abas de comunidade aparecem desabilitadas com o
+  // motivo no title — o painel não pode quebrar por causa disso.
   const tabsList = [
     { id: 'dashboard', label: t.navDashboard, icon: Activity },
     { id: 'turzxMode', label: t.navTurzxMode, icon: Monitor },
@@ -81,6 +86,22 @@ export const Navbar = ({
     { id: 'upload', label: t.navUpload, icon: Upload },
     { id: 'videoControls', label: t.navControls, icon: Sliders },
     { id: 'themeStudio', label: t.navStudio, icon: Palette },
+    {
+      id: 'comunidade',
+      label: 'Comunidade',
+      icon: Users,
+      isCommunity: true,
+      disabled: !comunidadeDisponivel,
+      motivo: 'Configure VITE_API_URL para ver a comunidade.'
+    },
+    {
+      id: 'publicar',
+      label: 'Publicar',
+      icon: Send,
+      isCommunity: true,
+      disabled: !comunidadeDisponivel,
+      motivo: 'Configure VITE_API_URL para publicar temas.'
+    },
     { id: 'guide', label: 'Guia de Conexão', icon: HelpCircle, isGuide: true },
     { id: 'hudShowcase', label: 'Arte & HUDs', icon: Layers, isArt: true }
   ];
@@ -122,12 +143,15 @@ export const Navbar = ({
             let extraClass = '';
             if (tab.isGuide) extraClass = 'guide-tab';
             if (tab.isArt) extraClass = 'art-tab';
+            if (tab.isCommunity) extraClass = 'community-tab';
 
             return (
               <button
                 key={tab.id}
                 className={`nav-tab-btn ${extraClass} ${isTabActive ? 'active' : ''}`}
                 onClick={() => setActiveTab(tab.id)}
+                disabled={tab.disabled}
+                title={tab.disabled ? tab.motivo : tab.label}
               >
                 <IconComponent size={16} /> {tab.label}
               </button>
@@ -182,6 +206,29 @@ export const Navbar = ({
       </div>
 
       <div className="navbar-actions">
+        {/* Conta da comunidade — some por completo no modo offline */}
+        {comunidadeDisponivel && (
+          usuario ? (
+            <button
+              className="conta-btn"
+              onClick={() => setActiveTab('perfil')}
+              title={`Entrou como @${usuario.handle}`}
+            >
+              {usuario.avatarUrl ? (
+                <img src={usuario.avatarUrl} alt="" className="conta-avatar" />
+              ) : (
+                <UserCircle size={16} />
+              )}
+              <span>@{usuario.handle}</span>
+            </button>
+          ) : (
+            <button className="conta-btn entrar" onClick={onAbrirLogin} title="Entrar na comunidade">
+              <UserCircle size={16} />
+              <span>Entrar</span>
+            </button>
+          )
+        )}
+
         {/* Botão Instalar App no PC (PWA) */}
         {!isInstalled && (
           <button

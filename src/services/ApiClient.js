@@ -44,13 +44,91 @@ function erroDeApi(codigo, mensagem, extra = {}) {
   return err;
 }
 
+// ---------------------------------------------------------------------------
+// sessão
+// ---------------------------------------------------------------------------
+// O access token vive só em memória: guardá-lo em localStorage o deixaria
+// legível por qualquer script injetado na página. Quem sobrevive ao reload é o
+// refresh token, no cookie httpOnly (ou em localStorage quando a API estiver
+// em AUTH_REFRESH_TRANSPORT=body, porque Safari/ITP bloqueia cookie de
+// terceiro).
+const CHAVE_REFRESH = 'auravision_refresh';
+
+let accessToken = null;
+let aoPerderSessao = null;
+// Uma renovação por vez: com 4 requisições recebendo 401 juntas, sem esta fila
+// seriam 4 refresh simultâneos e três deles cairiam na detecção de reuso de
+// token — que revoga a família inteira e desloga a pessoa.
+let renovacaoEmAndamento = null;
+
+export const Sessao = {
+  definirAccessToken(token) {
+    accessToken = token ?? null;
+  },
+  accessToken: () => accessToken,
+
+  guardarRefresh(token) {
+    if (!ehNavegador) return;
+    if (token) localStorage.setItem(CHAVE_REFRESH, token);
+  },
+  lerRefresh: () => (ehNavegador ? localStorage.getItem(CHAVE_REFRESH) : null),
+  limparRefresh() {
+    if (ehNavegador) localStorage.removeItem(CHAVE_REFRESH);
+  },
+
+  limpar() {
+    accessToken = null;
+    Sessao.limparRefresh();
+  },
+
+  aoExpirar(callback) {
+    aoPerderSessao = callback;
+  },
+  notificarExpiracao() {
+    Sessao.limpar();
+    aoPerderSessao?.();
+  }
+};
+
+const ehNavegador = typeof window !== 'undefined' && typeof localStorage !== 'undefined';
+
+// Rotas que não devem tentar renovar em caso de 401 — senão o refresh que
+// falhou dispararia outro refresh, em laço.
+const SEM_RENOVACAO = ['/auth/refresh', '/auth/login', '/auth/register', '/auth/google'];
+
+async function renovarSessao() {
+  if (renovacaoEmAndamento) return renovacaoEmAndamento;
+
+  renovacaoEmAndamento = (async () => {
+    try {
+      // Primeiro por cookie; se a API estiver no modo body (ou o navegador
+      // tiver descartado o cookie de terceiro), manda o que guardamos.
+      const dados = await ApiClient.request('/auth/refresh', {
+        method: 'POST',
+        body: { refreshToken: Sessao.lerRefresh() ?? undefined },
+        semRenovacao: true
+      });
+
+      Sessao.definirAccessToken(dados.accessToken);
+      if (dados.refreshToken) Sessao.guardarRefresh(dados.refreshToken);
+      return dados;
+    } finally {
+      renovacaoEmAndamento = null;
+    }
+  })();
+
+  return renovacaoEmAndamento;
+}
+
 export const ApiClient = {
   baseUrl: BASE_URL,
 
   // Sem VITE_API_URL o painel roda offline: nada de fetch para lugar nenhum.
   isConfigured: () => Boolean(BASE_URL),
 
-  async request(caminho, { method = 'GET', body, signal } = {}) {
+  // `comMeta: true` devolve { dados, meta } em vez de só `dados` — as listagens
+  // paginadas precisam do meta.proximoCursor, que fica fora de `dados`.
+  async request(caminho, { method = 'GET', body, signal, semRenovacao = false, comMeta = false } = {}) {
     if (!BASE_URL) {
       throw erroDeApi('API_NAO_CONFIGURADA', 'VITE_API_URL não está definida no .env do painel.');
     }
@@ -60,12 +138,18 @@ export const ApiClient = {
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true });
 
+    const cabecalhos = {};
+    if (body) cabecalhos['Content-Type'] = 'application/json';
+    if (accessToken) cabecalhos.Authorization = `Bearer ${accessToken}`;
+
     let resposta;
     try {
       resposta = await fetch(`${BASE_URL}${caminho}`, {
         method,
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        headers: Object.keys(cabecalhos).length ? cabecalhos : undefined,
         body: body ? JSON.stringify(body) : undefined,
+        // O refresh token viaja em cookie httpOnly de outra origem.
+        credentials: 'include',
         signal: controller.signal
       });
     } catch (causa) {
@@ -105,6 +189,24 @@ export const ApiClient = {
 
     if (!resposta.ok || corpo?.ok === false) {
       const erro = corpo?.erro || {};
+
+      // Access token venceu (ele dura 15 min): renova uma vez e repete a
+      // requisição original. Quem chamou nem percebe.
+      const podeRenovar =
+        resposta.status === 401 &&
+        !semRenovacao &&
+        !SEM_RENOVACAO.some((rota) => caminho.startsWith(rota)) &&
+        (accessToken || Sessao.lerRefresh());
+
+      if (podeRenovar) {
+        try {
+          await renovarSessao();
+          return await ApiClient.request(caminho, { method, body, signal, comMeta, semRenovacao: true });
+        } catch {
+          Sessao.notificarExpiracao();
+        }
+      }
+
       throw erroDeApi(
         erro.codigo || `HTTP_${resposta.status}`,
         erro.mensagem || `A API respondeu ${resposta.status}.`,
@@ -112,11 +214,16 @@ export const ApiClient = {
       );
     }
 
+    if (comMeta) return { dados: corpo?.dados ?? null, meta: corpo?.meta ?? {} };
     return corpo?.dados ?? null;
   },
 
   get: (caminho, opcoes) => ApiClient.request(caminho, { ...opcoes, method: 'GET' }),
+  // Listagens paginadas: devolve { dados, meta }.
+  lista: (caminho, opcoes) => ApiClient.request(caminho, { ...opcoes, method: 'GET', comMeta: true }),
+  post: (caminho, body, opcoes) => ApiClient.request(caminho, { ...opcoes, method: 'POST', body }),
   put: (caminho, body, opcoes) => ApiClient.request(caminho, { ...opcoes, method: 'PUT', body }),
+  patch: (caminho, body, opcoes) => ApiClient.request(caminho, { ...opcoes, method: 'PATCH', body }),
   del: (caminho, opcoes) => ApiClient.request(caminho, { ...opcoes, method: 'DELETE' }),
 
   // Checagem barata de disponibilidade — /ping não toca no banco.

@@ -1,9 +1,13 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { Upload, Film, Image as ImageIcon, Link as LinkIcon, Plus, X, CheckCircle2, FileVideo, Trash2, Send, Download } from 'lucide-react';
+import { Upload, Film, Image as ImageIcon, Link as LinkIcon, Plus, X, CheckCircle2, FileVideo, Trash2, Send, Download, Users } from 'lucide-react';
 import { ThemeStorage } from '../services/ThemeStorage';
 import { TurzxLink } from '../services/TurzxLink';
+import { TemasApi } from '../services/api/themes';
+import { useAuth } from '../context/AuthContext';
 
-export const UploadPanel = ({ onApplyVideo, onAddCustomVideo }) => {
+export const UploadPanel = ({ onApplyVideo, onAddCustomVideo, config, onExigirLogin }) => {
+  const { comunidadeDisponivel, estaLogado, podePublicar } = useAuth();
+  const [publicando, setPublicando] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [uploadedFiles, setUploadedFiles] = useState([]);
@@ -143,6 +147,69 @@ export const UploadPanel = ({ onApplyVideo, onAddCustomVideo }) => {
     setUploadedFiles(prev => prev.filter(f => f.id !== id));
   };
 
+  // Publica o arquivo na comunidade. O upload local continua indo para o
+  // IndexedDB — este caminho é o adicional, e manda o arquivo DIRETO para o
+  // storage: ele nunca passa pela API.
+  const handlePublicarNaComunidade = async (item) => {
+    if (!estaLogado) return onExigirLogin?.();
+    if (!podePublicar) {
+      setUploadStatus({ type: 'error', msg: 'Confirme seu e-mail para publicar na comunidade.' });
+      setTimeout(() => setUploadStatus(null), 4000);
+      return undefined;
+    }
+
+    const titulo = window.prompt('Título do tema na comunidade:', item.title);
+    if (!titulo) return undefined;
+
+    setPublicando(item.id);
+    try {
+      // 1. o servidor decide onde o arquivo grava e assina a credencial
+      const tipo = item.type === 'gif' ? 'gif' : item.type === 'webm' ? 'webm' : 'mp4';
+      const credencial = await TemasApi.assinarUpload(tipo, 'midia');
+
+      // 2. o browser envia direto ao storage, com barra de progresso
+      const blob = await fetch(item.url).then((r) => r.blob());
+      const chave = await TemasApi.enviarAoStorage(
+        credencial,
+        new File([blob], `${item.id}.${tipo}`, { type: blob.type }),
+        (pct) => setUploadStatus({ type: 'loading', msg: `Enviando… ${pct}%` })
+      );
+
+      // 3. a API recebe só JSON: metadados + a chave que o storage devolveu
+      const tema = await TemasApi.criar({
+        titulo,
+        descricao: '',
+        categoria: 'Abstrato',
+        tags: [],
+        manifest: {
+          customColors: config?.customColors,
+          hud: {
+            style: config?.hud?.style ?? 'cyber',
+            layout: config?.hud?.layout,
+            autoSync: config?.hud?.autoSync !== false
+          },
+          video: {
+            opacity: config?.video?.opacity,
+            blur: config?.video?.blur,
+            brightness: config?.video?.brightness,
+            saturation: config?.video?.saturation,
+            speed: config?.video?.speed,
+            fit: config?.video?.fit
+          }
+        },
+        fundo: { origem: 'upload', formato: tipo, assetRef: chave }
+      });
+
+      setUploadStatus({ type: 'success', msg: `"${tema.titulo}" publicado na comunidade!` });
+    } catch (erro) {
+      setUploadStatus({ type: 'error', msg: erro.mensagem ?? 'Não foi possível publicar.' });
+    } finally {
+      setPublicando(null);
+      setTimeout(() => setUploadStatus(null), 5000);
+    }
+    return undefined;
+  };
+
   return (
     <div className="upload-panel-container">
       {/* Toast Feedback */}
@@ -242,6 +309,16 @@ export const UploadPanel = ({ onApplyVideo, onAddCustomVideo }) => {
                   <button className="btn btn-secondary btn-sm" onClick={() => handleExportTurzxPackage(item)} title="Baixar manifesto do tema Turzx">
                     <Download size={13} /> Exportar Tema
                   </button>
+                  {comunidadeDisponivel && (
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handlePublicarNaComunidade(item)}
+                      disabled={publicando === item.id}
+                      title="Enviar este fundo e publicar como tema da comunidade"
+                    >
+                      <Users size={13} /> {publicando === item.id ? 'Publicando…' : 'Publicar na comunidade'}
+                    </button>
+                  )}
                   <button className="btn-icon-danger" onClick={() => handleRemove(item.id)} title="Remover">
                     <Trash2 size={14} />
                   </button>

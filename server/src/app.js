@@ -24,6 +24,10 @@ export function criarApp() {
   // proxy e o rate limit vira global.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  // O ETag automático do Express marcaria até a resposta personalizada do feed
+  // (com minhaReacao e favoritado), que não pode ir para cache compartilhado.
+  // O feed anônimo calcula o próprio ETag no controller.
+  app.set('etag', false);
 
   app.use(
     pinoHttp({

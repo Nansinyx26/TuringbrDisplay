@@ -182,3 +182,8 @@ console.log(`[seed] tags: ${contagem.size}`);
 
 await desconectar();
 console.log('[seed] concluído. Rode `npm run indexes` se ainda não criou os índices.');
+console.log(
+  '[seed] atenção: metrics.reacoes e metrics.comentarios são números fictícios, para dar\n' +
+    '       variedade às ordenações do feed. Não há Comment nem Reaction por trás deles, então\n' +
+    '       POST /jobs/reconcile vai zerar os dois — é o job funcionando, não um bug.'
+);

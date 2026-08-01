@@ -163,6 +163,60 @@ corta o corpo da requisição em 4,5 MB e nenhuma configuração muda isso.
   ou `?formato=json` para o import do painel. Fundo nativo não empacota mídia:
   o painel já tem a cena em `/public`.
 
+### Fase 4 — feed, busca e tarefas agendadas
+
+`GET /feed?ordenar=recentes|populares|hot|downloads&categoria=&tags=a,b&hudStyle=&autor=&busca=&oficial=&cursor=&limite=`
+
+Medido contra o Atlas com **500 temas**:
+
+| Ordenação | Plano | Examinados | Mediana |
+|---|---|---|---|
+| recentes | `LIMIT→FETCH→IXSCAN` | 20 para 20 | 22 ms |
+| hot | `LIMIT→FETCH→IXSCAN` | 20 para 20 | 19 ms |
+| downloads | `LIMIT→FETCH→IXSCAN` | 20 para 20 | 23 ms |
+| populares | `LIMIT→FETCH→IXSCAN` | 20 para 20 | 20 ms |
+
+Nenhum `SORT` em memória, nenhum `COLLSCAN`, e cada uma cai no índice composto
+esperado. Varrer os 500 por cursor leva 322 ms em 10 páginas.
+
+- **Cursor** é base64 de `(valor da ordenação, _id)`. O `_id` é o desempate que
+  dá ordem total — sem ele, dois temas com o mesmo `hotScore` apareceriam duas
+  vezes ou sumiriam entre páginas.
+- **Ordem do pipeline**: `$match → $sort → $limit` e só então `$lookup`. O
+  `$lookup` de autor e capa junta no máximo 21 documentos, nunca a coleção.
+- **`minhaReacao`/`favoritado`** saem de **duas queries fixas** (`reactions` e
+  `bookmarks` com `$in` dos ids da página), nunca de `$lookup` nem de N+1.
+- **Busca** ordena por relevância do índice de texto; o cursor passa a ser
+  `(score, _id)`.
+- **ETag + `Cache-Control: public, max-age=30`** só no feed anônimo. A resposta
+  de quem está logado sai `private, no-store` — e o ETag automático do Express
+  foi desligado (`app.set('etag', false)`), senão ele marcaria também a
+  resposta personalizada.
+
+**Jobs** (`POST` ou `GET`, protegidos por `CRON_SECRET` comparado com
+`timingSafeEqual`; aceita `X-Cron-Secret` ou `Authorization: Bearer`):
+
+| Rota | O que faz |
+|---|---|
+| `/jobs/flush` | grava o buffer de visualizações |
+| `/jobs/recalc-hot` | recalcula o `hotScore` em lotes de 200 |
+| `/jobs/reconcile` | reconta comentários e reações e corrige divergência |
+
+> **O seed e o reconcile brigam de propósito.** `scripts/seed.js` põe números
+> fictícios em `metrics.reacoes` e `metrics.comentarios` para dar variedade às
+> ordenações, mas não cria `Comment` nem `Reaction` por trás. Rodar
+> `/jobs/reconcile` no banco semeado zera os dois — é o job funcionando.
+
+### Armadilha: contador reconciliado vira N+1 sem querer
+
+A primeira versão do `reconcile` fazia dois `countDocuments` por tema. Com 500
+temas isso é **1000 queries e 10,3 s** — estouraria o teto de 100 ops/s do M0 e
+o limite de tempo da função no Vercel, onde nenhuma rota pode passar de 2 s.
+
+Agora são **duas agregações agrupadas por `themeId`** e a comparação acontece na
+aplicação: **323 ms**, 32× mais rápido. Vale a regra geral do projeto — se um
+job percorre documentos, as contagens vêm agrupadas antes do laço, nunca dentro.
+
 ### Armadilha: o Cloudinary recusa parâmetro que ele não conhece
 
 A spec pedia o tamanho máximo **embutido na assinatura**, para o provedor

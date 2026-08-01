@@ -1,0 +1,11 @@
+# Segredos — NUNCA versionar. Use .env.example como referência.
+.env
+.env.*
+!.env.example
+
+node_modules
+coverage
+*.log
+
+# Único destino de arquivo permitido em dev (STORAGE_DRIVER=local)
+uploads

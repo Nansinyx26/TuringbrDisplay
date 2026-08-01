@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }],
+  "functions": {
+    "api/index.js": { "maxDuration": 30, "memory": 1024 }
+  },
+  "crons": [
+    { "path": "/api/v1/jobs/flush", "schedule": "*/10 * * * *" },
+    { "path": "/api/v1/jobs/recalc-hot", "schedule": "0 4 * * *" },
+    { "path": "/api/v1/jobs/reconcile", "schedule": "30 4 * * *" }
+  ]
+}

@@ -1,0 +1,55 @@
+name: Backup semanal do Atlas
+
+# O cluster M0 não tem backup automático. Esta Action roda o mongodump e guarda
+# o resultado como artifact criptografado (senha em BACKUP_ZIP_PASSWORD).
+on:
+  schedule:
+    - cron: '17 5 * * 0' # domingo, 05:17 UTC
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - run: npm ci --omit=dev
+
+      - name: Instalar MongoDB Database Tools
+        run: |
+          curl -fsSL -o tools.deb https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2204-x86_64-100.10.0.deb
+          sudo dpkg -i tools.deb
+          mongodump --version
+
+      - name: Gerar o dump
+        run: node scripts/backup.mjs --saida=dump
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          IP_SALT: ${{ secrets.IP_SALT }}
+
+      # Artifact do GitHub não é criptografado por padrão: o zip com senha é o
+      # que impede que quem tem acesso ao repo leia o dump inteiro.
+      - name: Compactar com senha
+        run: |
+          sudo apt-get install -y zip
+          zip -r -P "$BACKUP_ZIP_PASSWORD" auravision-dump.zip dump
+          rm -rf dump
+        env:
+          BACKUP_ZIP_PASSWORD: ${{ secrets.BACKUP_ZIP_PASSWORD }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auravision-dump-${{ github.run_id }}
+          path: server/auravision-dump.zip
+          retention-days: 60

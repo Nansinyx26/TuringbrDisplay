@@ -13,6 +13,7 @@ import { responder, responderLista } from '../utils/resposta.js';
 import { ipDaRequisicao, ipHash, hashUserAgent } from '../utils/ipHash.js';
 import { auditar } from '../services/authService.js';
 import { registrarDownload } from '../services/socialService.js';
+import { ajustarStat } from '../utils/contadores.js';
 import {
   assinarUpload,
   confirmarERegistrar,
@@ -129,7 +130,7 @@ export const criar = asyncHandler(async (req, res) => {
   await tema.save();
 
   if (status === 'publicado') {
-    await User.updateOne({ _id: req.usuario._id }, { $inc: { 'stats.temasPublicados': 1 } });
+    await ajustarStat(req.usuario._id, 'temasPublicados', 1);
     await contabilizarTags(tags, 1);
   }
 
@@ -186,7 +187,7 @@ export const importar = asyncHandler(async (req, res) => {
   await tema.save();
 
   if (status === 'publicado') {
-    await User.updateOne({ _id: req.usuario._id }, { $inc: { 'stats.temasPublicados': 1 } });
+    await ajustarStat(req.usuario._id, 'temasPublicados', 1);
     await contabilizarTags(tags, 1);
   }
 
@@ -296,7 +297,7 @@ export const publicar = asyncHandler(async (req, res) => {
   await tema.save();
 
   if (status === 'publicado') {
-    await User.updateOne({ _id: tema.autorId }, { $inc: { 'stats.temasPublicados': 1 } });
+    await ajustarStat(tema.autorId, 'temasPublicados', 1);
     await contabilizarTags(tema.tags, 1);
   }
 
@@ -324,7 +325,7 @@ export const remover = asyncHandler(async (req, res) => {
   await tema.save();
 
   if (estavaPublicado) {
-    await User.updateOne({ _id: tema.autorId }, { $inc: { 'stats.temasPublicados': -1 } });
+    await ajustarStat(tema.autorId, 'temasPublicados', -1);
     await contabilizarTags(tema.tags, -1);
   }
 

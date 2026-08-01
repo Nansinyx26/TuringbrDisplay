@@ -7,6 +7,7 @@ import { themesRouter } from './themes.routes.js';
 import { feedRouter } from './feed.routes.js';
 import { jobsRouter } from './jobs.routes.js';
 import { socialRouter } from './social.routes.js';
+import { adminRouter } from './admin.routes.js';
 
 export const apiRouter = Router();
 
@@ -18,5 +19,4 @@ apiRouter.use(themesRouter);
 apiRouter.use(feedRouter);
 apiRouter.use(jobsRouter);
 apiRouter.use(socialRouter);
-
-// Falta: moderação, denúncias e painel admin (Fase 6).
+apiRouter.use(adminRouter);

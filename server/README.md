@@ -238,6 +238,49 @@ multi-documento só existe em replica set; num standalone o caminho do download
 cairia sempre no fallback e o teste não provaria nada. A suíte ficou mais lenta
 (~26 s), e é o preço de testar o que roda em produção.
 
+### Fase 6 — moderação, denúncias, admin e audit log
+
+`POST /reports` é de qualquer pessoa logada. O resto exige `moderator` ou `admin`:
+
+| Rota | O que faz |
+|---|---|
+| `GET /admin/temas?status=` | fila de moderação, com o autor já hidratado |
+| `PATCH /admin/temas/:id/moderar` | `aprovar` \| `rejeitar` \| `remover` \| `restaurar` |
+| `GET /admin/reports?status=` | fila de denúncias, com o alvo hidratado |
+| `PATCH /admin/reports/:id` | resolver ou descartar |
+| `DELETE /admin/comentarios/:id` | remove comentário denunciado |
+| `PATCH /admin/usuarios/:id/status` | `ativo` \| `suspenso` \| `banido` |
+| `GET /admin/metricas` | temas, contas, denúncias, engajamento, storage |
+| `GET /admin/auditoria` | quem fez o quê, filtrável por recurso e ator |
+
+- **Denúncia é única por (pessoa, alvo)** — índice único impede brigada inflando
+  a fila. Não dá para denunciar o próprio conteúdo nem alvo inexistente.
+- **Resolver o conteúdo resolve a fila**: remover ou rejeitar um tema fecha
+  automaticamente as denúncias abertas que apontavam para ele.
+- **Suspender ou banir revoga as sessões na hora** — sem isso a pessoa
+  continuaria agindo até o access token de 15 min expirar.
+- **Moderador não mexe em admin**; ninguém modera a própria conta.
+- **`GET /admin/auditoria`** existe porque o audit log grava desde a Fase 2, mas
+  sem leitura ele é write-only e não responde "por que meu tema sumiu?".
+
+### Armadilha: `min: 0` no schema não vale para `$inc`
+
+O `stats.temasPublicados` chegou a **-1** num teste. A causa: `min: 0` é
+validador de *documento* e o `$inc` vai direto ao banco, sem passar por ele.
+Basta um decremento sem incremento correspondente — tema criado por script,
+migração, reprocessamento — para o contador ficar negativo **para sempre**, e no
+caso das métricas isso desordena o feed.
+
+Todo decremento agora passa por [`utils/contadores.js`](src/utils/contadores.js)
+e por `ajustarMetrica`, que aplicam a mesma guarda:
+
+```js
+// só decrementa se houver o que decrementar
+const filtro = delta < 0
+  ? { _id, [campo]: mongoose.trusted({ $gte: Math.abs(delta) }) }
+  : { _id };
+```
+
 ### Armadilha: contador reconciliado vira N+1 sem querer
 
 A primeira versão do `reconcile` fazia dois `countDocuments` por tema. Com 500

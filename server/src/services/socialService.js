@@ -47,8 +47,16 @@ export async function exigirCotaDeComentario(usuario) {
 export async function ajustarMetrica(themeId, campo, delta, extras = {}) {
   const incrementos = { [`metrics.${campo}`]: delta, ...extras };
 
-  const tema = await Theme.findByIdAndUpdate(
-    themeId,
+  // `min: 0` do schema NÃO vale para $inc — ele é validador de documento, e o
+  // $inc vai direto ao banco. Sem esta guarda, um decremento sem incremento
+  // correspondente deixa o contador negativo e o feed ordena errado para sempre.
+  const filtro =
+    delta < 0
+      ? { _id: themeId, [`metrics.${campo}`]: mongoose.trusted({ $gte: Math.abs(delta) }) }
+      : { _id: themeId };
+
+  const tema = await Theme.findOneAndUpdate(
+    filtro,
     { $inc: incrementos },
     { new: true, select: 'metrics publicadoEm hotScore' }
   );

@@ -2,11 +2,11 @@ import mongoose from 'mongoose';
 
 import { Reaction } from '../models/Reaction.js';
 import { Bookmark } from '../models/Bookmark.js';
-import { User } from '../models/User.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { responder } from '../utils/resposta.js';
 import { temaVisivel, ajustarMetrica } from '../services/socialService.js';
 import { notificarReacao } from '../services/notificationService.js';
+import { ajustarStat } from '../utils/contadores.js';
 
 async function reacoesDoUsuario(themeId, userId) {
   const minhas = await Reaction.find({ themeId, userId }).select('tipo').lean();
@@ -24,7 +24,7 @@ export const alternar = asyncHandler(async (req, res) => {
   if (existente) {
     await Reaction.deleteOne({ _id: existente._id });
     await ajustarMetrica(tema._id, 'reacoes', -1, { [`metrics.reacoesPorTipo.${tipo}`]: -1 });
-    await User.updateOne({ _id: tema.autorId }, { $inc: { 'stats.reacoesRecebidas': -1 } });
+    await ajustarStat(tema.autorId, 'reacoesRecebidas', -1);
 
     return responder(res, {
       reagiu: false,
@@ -49,7 +49,7 @@ export const alternar = asyncHandler(async (req, res) => {
   }
 
   await ajustarMetrica(tema._id, 'reacoes', 1, { [`metrics.reacoesPorTipo.${tipo}`]: 1 });
-  await User.updateOne({ _id: tema.autorId }, { $inc: { 'stats.reacoesRecebidas': 1 } });
+  await ajustarStat(tema.autorId, 'reacoesRecebidas', 1);
 
   await notificarReacao({
     autorDoTema: tema.autorId,
@@ -80,7 +80,7 @@ export const remover = asyncHandler(async (req, res) => {
 
   if (apagada) {
     await ajustarMetrica(tema._id, 'reacoes', -1, { [`metrics.reacoesPorTipo.${tipo}`]: -1 });
-    await User.updateOne({ _id: tema.autorId }, { $inc: { 'stats.reacoesRecebidas': -1 } });
+    await ajustarStat(tema.autorId, 'reacoesRecebidas', -1);
   }
 
   return responder(res, {

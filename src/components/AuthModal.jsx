@@ -3,8 +3,14 @@ import { X, Mail, Lock, User as UserIcon, LogIn, UserPlus, AlertCircle } from 'l
 import { useAuth } from '../context/AuthContext';
 import { AuthApi } from '../services/api/auth';
 
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+import { ApiClient } from '../services/ApiClient';
+
 const SCRIPT_GOOGLE = 'https://accounts.google.com/gsi/client';
+
+// O client ID vem da API (/publico), com o .env do painel como reserva. Ter uma
+// fonte só evita o caso chato de os dois lados divergirem e o login parar sem
+// mensagem de erro.
+let CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 // Carrega o Google Identity Services SOB DEMANDA — só quando o modal abre.
 // Incluir no index.html faria toda visita ao painel baixar script de terceiro.
@@ -38,6 +44,7 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState(null);
   const [googleIndisponivel, setGoogleIndisponivel] = useState(!CLIENT_ID);
+  const [somenteGoogle, setSomenteGoogle] = useState(false);
 
   const areaDoGoogle = useRef(null);
 
@@ -48,7 +55,20 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
 
     let cancelado = false;
 
-    carregarGoogle()
+    // A API manda o modo e o client ID; se ela não responder, o painel segue
+    // com o .env local e mostra as duas opções.
+    const preparar = ApiClient.get('/publico')
+      .then((cfg) => {
+        if (cancelado) return;
+        if (cfg?.googleClientId) CLIENT_ID = cfg.googleClientId;
+        if (cfg?.authSomenteGoogle) {
+          setSomenteGoogle(true);
+          setModo('entrar');
+        }
+      })
+      .catch(() => {});
+
+    preparar.then(() => cancelado || carregarGoogle()
       .then((google) => {
         if (cancelado || !areaDoGoogle.current) return;
         google.accounts.id.initialize({
@@ -73,7 +93,7 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
           width: 300
         });
       })
-      .catch(() => !cancelado && setGoogleIndisponivel(true));
+      .catch(() => !cancelado && setGoogleIndisponivel(true)));
 
     return () => {
       cancelado = true;
@@ -143,14 +163,31 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
         </div>
 
         {/* Google e e-mail na MESMA tela: quem já tem Gmail não precisa de senha,
-            e quem não quer usar Google não é obrigado. */}
+            e quem não quer usar Google não é obrigado. Com AUTH_SOMENTE_GOOGLE
+            na API, o formulário de senha some — não adianta mostrar campo que a
+            API vai recusar. */}
         {!googleIndisponivel && (
           <>
             <div className="auth-google-area" ref={areaDoGoogle} />
-            <div className="auth-divisor"><span>ou use e-mail e senha</span></div>
+            {!somenteGoogle && <div className="auth-divisor"><span>ou use e-mail e senha</span></div>}
           </>
         )}
 
+        {somenteGoogle && (
+          <p className="auth-somente-google">
+            Esta comunidade entra com a conta Google. Nada de mais uma senha para lembrar — e seu
+            e-mail já chega confirmado, então você pode publicar na hora.
+          </p>
+        )}
+
+        {googleIndisponivel && somenteGoogle && (
+          <div className="auth-erro">
+            <AlertCircle size={15} />
+            <div><strong>O login está indisponível no momento.</strong></div>
+          </div>
+        )}
+
+        {!somenteGoogle && (
         <form className="auth-form" onSubmit={enviar}>
           {modo === 'criar' && (
             <label className="auth-campo">
@@ -209,9 +246,10 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
             {enviando ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : 'Criar conta'}
           </button>
         </form>
+        )}
 
         <div className="auth-rodape">
-          {modo === 'entrar' ? (
+          {somenteGoogle ? null : modo === 'entrar' ? (
             <>
               <button className="btn-link" onClick={() => { setModo('criar'); limparErro(); }}>
                 Não tenho conta

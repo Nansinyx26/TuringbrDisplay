@@ -4,7 +4,10 @@
 import { config as carregarDotenv } from 'dotenv';
 import { z } from 'zod';
 
-carregarDotenv();
+// A suíte NÃO pode ler o .env de quem roda: mudar uma flag na sua máquina
+// quebraria testes na máquina dos outros e no CI. Em teste, os valores vêm do
+// próprio arquivo de teste (cada um roda em processo separado).
+if (process.env.NODE_ENV !== 'test') carregarDotenv();
 
 const booleano = (padrao) =>
   z
@@ -67,6 +70,15 @@ const schema = z.object({
   SMTP_PASS: z.string().default(''),
   MAIL_FROM: z.string().default('AuraVision <nao-responda@auravision.app>'),
 
+  // Só-Google: sem cadastro por e-mail/senha, sem verificação, sem reset de
+  // senha — logo, sem precisar de SMTP para nada. O Google entrega o e-mail já
+  // verificado no ID token, então a identidade continua garantida.
+  AUTH_SOMENTE_GOOGLE: booleano('false'),
+
+  // Vale só quando há conta local. Com SMTP ausente, exigir verificação
+  // trancaria todo mundo fora da publicação.
+  EXIGIR_VERIFICACAO_EMAIL: booleano('true'),
+
   MODERACAO_PREVIA: booleano('false'),
   MAX_UPLOAD_MB: z.coerce.number().int().positive().max(100).default(25),
   MAX_CAPA_MB: z.coerce.number().int().positive().max(20).default(3),
@@ -117,8 +129,25 @@ export function avisosDeConfiguracao() {
   if (!env.GOOGLE_CLIENT_ID) {
     avisos.push('GOOGLE_CLIENT_ID vazio: o login com Google fica indisponível.');
   }
-  if (!env.SMTP_HOST) {
-    avisos.push('SMTP_HOST vazio: e-mails de verificação/reset só serão registrados no log.');
+  if (env.AUTH_SOMENTE_GOOGLE) {
+    // Neste modo o SMTP é irrelevante: não há verificação nem reset de senha.
+    if (!env.GOOGLE_CLIENT_ID) {
+      avisos.push(
+        'AUTH_SOMENTE_GOOGLE=true sem GOOGLE_CLIENT_ID: ninguém consegue entrar. ' +
+          'Preencha o client ID ou desligue o modo só-Google.'
+      );
+    }
+  } else if (!env.SMTP_HOST && env.EXIGIR_VERIFICACAO_EMAIL) {
+    avisos.push(
+      'SMTP_HOST vazio COM EXIGIR_VERIFICACAO_EMAIL=true: ninguém consegue confirmar a conta ' +
+        'para publicar. O link só sai no log. Configure SMTP, use EXIGIR_VERIFICACAO_EMAIL=false ' +
+        'ou ligue AUTH_SOMENTE_GOOGLE=true.'
+    );
+  } else if (!env.SMTP_HOST) {
+    avisos.push(
+      'SMTP_HOST vazio: contas locais nascem verificadas (EXIGIR_VERIFICACAO_EMAIL=false). ' +
+        'Reset de senha continua saindo só no log.'
+    );
   }
   if (env.ehProducao && !env.CRON_SECRET) {
     avisos.push('CRON_SECRET vazio em produção: as rotas de job ficam recusando chamadas.');

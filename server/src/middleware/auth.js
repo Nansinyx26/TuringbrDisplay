@@ -1,4 +1,5 @@
 import { User } from '../models/User.js';
+import { env } from '../config/env.js';
 import { ApiError } from '../utils/apiError.js';
 import { verificarAccessToken } from '../services/authService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -57,6 +58,20 @@ export const requireRole = (...papeis) =>
     }
     return next();
   });
+
+// Com AUTH_SOMENTE_GOOGLE, as rotas de conta local somem do ar. A mensagem
+// aponta o caminho que funciona em vez de só recusar.
+export function bloquearSeSomenteGoogle(req, _res, next) {
+  if (!env.AUTH_SOMENTE_GOOGLE) return next();
+
+  return next(
+    new ApiError(
+      403,
+      'SOMENTE_GOOGLE',
+      'Esta comunidade entra só com a conta Google. Use o botão "Continuar com o Google".'
+    )
+  );
+}
 
 // Publicar exige e-mail verificado (seção 5.2): navegar e comentar, não.
 export const requireEmailVerificado = asyncHandler(async (req, _res, next) => {

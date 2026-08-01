@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -49,16 +50,22 @@ export const register = asyncHandler(async (req, res) => {
     );
   }
 
+  // Sem SMTP configurado, exigir verificação trancaria todo mundo fora da
+  // publicação. Com EXIGIR_VERIFICACAO_EMAIL=false a conta nasce verificada e
+  // o freio contra spam passa a ser o limite de conta nova (3 temas e 10
+  // comentários por dia nas primeiras 24h) mais o rate limit.
+  const jaVerificado = !env.EXIGIR_VERIFICACAO_EMAIL;
+
   const usuario = await User.create({
     nome,
     email,
     handle: await handleDisponivel(nome),
     senhaHash: await hashDeSenha(senha),
-    emailVerificado: false,
+    emailVerificado: jaVerificado,
     provedores: [{ provider: 'local', providerId: null }]
   });
 
-  await prepararVerificacaoDeEmail(usuario);
+  if (!jaVerificado) await prepararVerificacaoDeEmail(usuario);
 
   const ctx = contexto(req);
   const refresh = await emitirRefreshToken(usuario, ctx);

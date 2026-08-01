@@ -275,3 +275,7 @@
 }
 
 .auth-rodape { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+.auth-somente-google {
+  font-size: 0.82rem; line-height: 1.5; opacity: 0.8; text-align: center;
+}

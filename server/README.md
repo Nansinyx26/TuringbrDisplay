@@ -132,6 +132,52 @@ em desenvolvimento.
 `PUT /users/me/preferencias` é o destino real do `syncToDatabase()` que o painel
 simulava.
 
+### Fase 3 — storage, mídia e publicação
+
+O arquivo **nunca** passa pela API:
+
+```
+POST /uploads/assinar  →  credencial assinada (public_id definido pelo servidor)
+browser  ──arquivo──▶  Cloudinary / R2         (com barra de progresso)
+POST /themes           →  só JSON + a chave devolvida pelo storage
+API  ──consulta──▶  provedor                   (confere mime, bytes, dimensões)
+```
+
+É o que faz o mesmo código rodar no Render e no Vercel, onde a infraestrutura
+corta o corpo da requisição em 4,5 MB e nenhuma configuração muda isso.
+
+- **Adapter** em [services/storage/](src/services/storage/): `cloudinary` (padrão),
+  `s3` (R2/Backblaze, SigV4 escrito à mão para não carregar 15 MB de SDK) e
+  `local` (só dev). Trocar de provedor é trocar `STORAGE_DRIVER`.
+- **Thumbs** são URL de transformação montada na leitura (`c_fill,w_480,h_320,f_webp,q_82`
+  e a de 240×160). Sem `sharp` em lugar nenhum. O `Asset` guarda a **chave**,
+  nunca a URL pronta — o SDK anexa um token de analytics que muda de versão para
+  versão e poluiria o banco.
+- **Resolução divergente não rejeita**: marca `avisos: ['resolucao_divergente']`
+  e a entrega sai normalizada em 480×320 pelo CDN.
+- **Dedupe** pelo etag do provedor; `usadoPor` é refcount e o binário só sai do
+  storage quando chega a zero.
+- **Fallback multipart** (`UPLOAD_DIRECT=false`) valida por **magic bytes** com
+  `file-type` — um `.exe` renomeado para `.gif` é recusado pelo conteúdo.
+- **Download** `.avtheme` (ZIP com `manifest.json`, `LEIA-ME.txt`, mídia e capa)
+  ou `?formato=json` para o import do painel. Fundo nativo não empacota mídia:
+  o painel já tem a cena em `/public`.
+
+### Armadilha: o Cloudinary recusa parâmetro que ele não conhece
+
+A spec pedia o tamanho máximo **embutido na assinatura**, para o provedor
+recusar o arquivo grande antes de gastar execução de função. Isso não existe no
+Upload API do Cloudinary: assinar um `max_bytes` faz a assinatura divergir e
+todo upload volta `401 Invalid Signature` — o erro chega a mostrar a
+string-a-assinar que ele esperava, sem o parâmetro.
+
+O que assinamos é `public_id`, `timestamp` e `allowed_formats` (esse é válido, e
+já barra formato errado no provedor). O teto de bytes é conferido na
+**confirmação**, que apaga o objeto se vier acima do limite, e `bytesMaximos`
+volta na resposta para o front barrar antes de gastar a banda de quem publica.
+Para recusa de tamanho do lado do provedor seria preciso um *upload preset* com
+limite configurado no painel do Cloudinary.
+
 ### Armadilha: `sanitizeFilter` quebra operador que o SERVIDOR monta
 
 `config/db.js` liga `mongoose.set('sanitizeFilter', true)` (exigência de

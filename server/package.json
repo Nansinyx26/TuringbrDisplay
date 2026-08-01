@@ -16,7 +16,9 @@
     "backup": "node scripts/backup.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "oxlint src tests scripts api"
+    "lint": "oxlint src tests scripts api",
+    "portabilidade": "node scripts/checarPortabilidade.mjs",
+    "checar-producao": "node scripts/checarProducao.mjs"
   },
   "dependencies": {
     "archiver": "^8.0.0",

@@ -1,13 +1,14 @@
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
 import { ipDaRequisicao, ipHash } from '../utils/ipHash.js';
+import { MongoRateLimitStore } from './rateLimitMongo.js';
 
-// O store fica plugável de propósito: no Vercel, contagem em memória por
-// instância fura o limite. Na Fase 9 isso troca para um store externo sem
-// mexer em nenhuma rota.
+// RATE_LIMIT_STORE=memory serve uma instância só (Render free). Com várias
+// instâncias — o caso do Vercel — cada uma teria seu próprio contador e o
+// limite de 10/15min viraria 10 × número de instâncias. Trocar para "mongo"
+// resolve sem tocar em nenhuma rota.
 function resolverStore() {
-  if (env.RATE_LIMIT_STORE === 'memory') return undefined;
-  // 'mongo' entra na Fase 9 (coleção com TTL). Até lá, cai no padrão.
+  if (env.RATE_LIMIT_STORE === 'mongo') return new MongoRateLimitStore();
   return undefined;
 }
 

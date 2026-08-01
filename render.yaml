@@ -1,0 +1,75 @@
+# Blueprint do Render. Em "New → Blueprint", aponte para este repositório e o
+# serviço nasce configurado — só faltam os segredos, que ficam marcados como
+# sync:false de propósito (nunca versionar valor de segredo).
+#
+# Depois do primeiro deploy, rode uma vez no Shell do serviço:
+#   npm run indexes
+services:
+  - type: web
+    name: auravision-api
+    runtime: node
+    plan: free
+    # Oregon fica perto do us-east/us-west do Atlas. Se o cluster estiver em
+    # sa-east-1 (São Paulo), troque para singapore não — use o mais próximo
+    # disponível e aceite a latência; o Render free não tem região no Brasil.
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: node src/server.js
+    healthCheckPath: /api/v1/health
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVERLESS
+        value: 'false'
+      - key: WEB_ORIGINS
+        value: https://nansinyx26.github.io
+      - key: AUTH_REFRESH_TRANSPORT
+        # GitHub Pages e Render são origens diferentes: o refresh vai por cookie
+        # SameSite=None. Se o Safari começar a descartar, troque para "body".
+        value: cookie
+      - key: JWT_ACCESS_TTL
+        value: 15m
+      - key: JWT_REFRESH_TTL
+        value: 30d
+      - key: STORAGE_DRIVER
+        value: cloudinary
+      - key: MODERACAO_PREVIA
+        value: 'false'
+      - key: MAX_UPLOAD_MB
+        value: '25'
+      - key: UPLOAD_DIRECT
+        value: 'true'
+      - key: RATE_LIMIT_STORE
+        # Uma instância só no plano free: memória basta. Vira "mongo" quando
+        # houver mais de uma instância (ou no Vercel).
+        value: memory
+      - key: LOG_LEVEL
+        value: info
+
+      # --- segredos: preencher no painel do Render, nunca aqui -------------
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: IP_SALT
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: API_URL
+        sync: false

@@ -16,6 +16,10 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# .env.production é exceção: só tem URL pública e client ID do Google, que já
+# viajam dentro do bundle. Versionar deixa o deploy reproduzível de qualquer
+# máquina, em vez de depender de um arquivo que só existe no PC de quem publica.
+!.env.production
 
 # Editor directories and files
 .vscode/*

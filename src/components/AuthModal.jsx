@@ -6,7 +6,7 @@ import { AuthApi } from '../services/api/auth';
 import { ApiClient } from '../services/ApiClient';
 import { configurarGoogle, renderizarBotao } from '../services/googleIdentity';
 
-export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
+export const AuthModal = ({ aberto, aoFechar, aoEntrarComSucesso, modoInicial = 'entrar' }) => {
   const { entrar, registrar, entrarComGoogle, erro, limparErro } = useAuth();
 
   const [modo, setModo] = useState(modoInicial);
@@ -18,9 +18,17 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
 
   const areaDoGoogle = useRef(null);
 
+  // `aoFechar`, `limparErro` e `entrarComGoogle` ganham identidade nova a cada
+  // render do App. Se entrarem como dependência do efeito abaixo, ele
+  // re-executa sem parar e o renderButton recria o botão do Google embaixo do
+  // clique de quem está tentando entrar. Guardar em ref mantém sempre a versão
+  // mais recente sem virar dependência.
+  const refs = useRef({});
+  refs.current = { aoFechar, aoEntrarComSucesso, entrarComGoogle, limparErro };
+
   useEffect(() => {
     if (!aberto) return undefined;
-    limparErro();
+    refs.current.limparErro();
     setAviso(null);
 
     let cancelado = false;
@@ -41,10 +49,11 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
           aoEntrar: async (credential) => {
             setEnviando(true);
             try {
-              await entrarComGoogle(credential);
-              aoFechar();
+              await refs.current.entrarComGoogle(credential);
+              refs.current.aoFechar();
+              refs.current.aoEntrarComSucesso?.();
             } catch {
-              /* o erro já vem pelo contexto */
+              /* o erro já vem pelo contexto e aparece no modal */
             } finally {
               setEnviando(false);
             }
@@ -57,7 +66,8 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
     return () => {
       cancelado = true;
     };
-  }, [aberto, entrarComGoogle, aoFechar, limparErro]);
+    // Só `aberto`: o resto vem por ref, de propósito (ver comentário acima).
+  }, [aberto]);
 
   // Esc fecha, como qualquer modal.
   useEffect(() => {
@@ -92,7 +102,10 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
         });
         setAviso('Conta criada! Confirme o e-mail que enviamos para poder publicar temas.');
       }
-      if (modo === 'entrar') aoFechar();
+      if (modo === 'entrar') {
+        aoFechar();
+        aoEntrarComSucesso?.();
+      }
     } catch {
       /* o erro já vem pelo contexto */
     } finally {

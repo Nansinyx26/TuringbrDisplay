@@ -348,7 +348,13 @@ export default function App() {
         onAbrirLogin={() => setLoginAberto(true)}
       />
 
-      <AuthModal aberto={loginAberto} aoFechar={() => setLoginAberto(false)} />
+      {/* Entrar leva direto para o perfil: sem isso a tela não muda visivelmente
+          e dá a impressão de que o login não funcionou. */}
+      <AuthModal
+        aberto={loginAberto}
+        aoFechar={() => setLoginAberto(false)}
+        aoEntrarComSucesso={() => setActiveTab('perfil')}
+      />
 
       {/* 3. Main Dashboard Content Layer (z-index: 1) */}
       <main id="main-content" className="main-content-container">

@@ -18,10 +18,15 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 const load = (p) => server.ssrLoadModule(p);
 
 const prefs = await load('/src/services/UserPreferences.js');
-const { DEFAULT_PREFERENCES, PRESET_VIDEOS_DATABASE, READY_HUD_GIF_THEMES, HUD_MODELS } = prefs;
+const {
+  DEFAULT_PREFERENCES, PRESET_VIDEOS_DATABASE, READY_HUD_GIF_THEMES, HUD_MODELS, SCREEN_ROTATIONS,
+  screenSizeFor
+} = prefs;
 
 const App = (await load('/src/App.jsx')).default;
 const { TurzxDisplayMode } = await load('/src/components/TurzxDisplayMode.jsx');
+const { PainelClassico } = await load('/src/components/PainelClassico.jsx');
+const { montarWidgetsClassicos } = await load('/src/services/temaClassico.js');
 const { VideoSelector } = await load('/src/components/VideoSelector.jsx');
 const { UploadPanel } = await load('/src/components/UploadPanel.jsx');
 const { VideoControlsPanel } = await load('/src/components/VideoControlsPanel.jsx');
@@ -59,6 +64,12 @@ check('Modo Telinha / montador de HUD', () => renderToString(React.createElement
   currentVideo: DEFAULT_PREFERENCES.video,
   hud: DEFAULT_PREFERENCES.hud,
   onChangeHudStyle: noop, onToggleHudWidget: noop, onToggleAutoSync: noop, onApplyVideo: noop
+})));
+
+check('Painel Clássico', () => renderToString(React.createElement(PainelClassico, {
+  config: DEFAULT_PREFERENCES,
+  onAlterarClassico: noop, onChangeRotation: noop, onApplyVideo: noop,
+  onChangeHudStyle: noop, onNavegar: noop
 })));
 
 check('Galeria', () => renderToString(React.createElement(VideoSelector, {
@@ -118,6 +129,22 @@ check('Telinha com arte aplicada', () => renderToString(React.createElement(Turz
   },
   onChangeHudStyle: noop, onToggleHudWidget: noop, onToggleAutoSync: noop, onApplyVideo: noop
 })));
+
+console.log('\n[3c] Telinha em cada orientação (de pé e deitada)');
+for (const rot of SCREEN_ROTATIONS) {
+  const html = check(`Telinha ${rot.name}`, () => renderToString(React.createElement(TurzxDisplayMode, {
+    currentVideo: DEFAULT_PREFERENCES.video,
+    hud: { ...DEFAULT_PREFERENCES.hud, rotation: rot.id },
+    onChangeHudStyle: noop, onToggleHudWidget: noop, onToggleAutoSync: noop,
+    onChangeRotation: noop, onApplyVideo: noop
+  })));
+  // A moldura precisa carregar a caixa de desenho da orientação: é o que faz o
+  // canvas e o arraste trabalharem em 320x480 com a telinha de pé.
+  if (html && !html.includes(`--screen-w:${rot.width}px`) && !html.includes(`--screen-w: ${rot.width}px`)) {
+    failures++;
+    console.log(`  FAIL moldura de ${rot.name} não veio com ${rot.width}px de área de desenho`);
+  }
+}
 
 console.log('\n[4] Todos os blocos de HUD desligados (layout vazio não pode quebrar)');
 check('HUD sem widgets', () => renderToString(React.createElement(TurzxDisplayMode, {
@@ -195,6 +222,70 @@ if (!okManifest) {
   );
 }
 else console.log(`  OK   ${manifest.device.resolution}, fundo ${manifest.background.file}, ${manifest.telemetry.fields.length} campos de telemetria`);
+
+console.log('\n[7] Orientação no manifesto (o agente lê daqui para girar os pixels)');
+let badRot = 0;
+for (const rot of SCREEN_ROTATIONS) {
+  const m = TurzxLink.buildManifest({
+    media: DEFAULT_PREFERENCES.video,
+    hudStyle: 'cyber',
+    hudLayout: DEFAULT_PREFERENCES.hud.layout,
+    rotation: rot.id
+  });
+  const ok =
+    m.device.rotation === rot.id &&
+    m.device.width === rot.width &&
+    m.device.height === rot.height &&
+    m.device.resolution === `${rot.width}x${rot.height}` &&
+    m.device.orientation === rot.posture &&
+    // O painel físico nunca muda — só a área de desenho gira.
+    m.device.panel.resolution === '480x320';
+  if (!ok) {
+    badRot++;
+    console.log(`  FAIL ${rot.name}: ${JSON.stringify(m.device)}`);
+  }
+}
+failures += badRot;
+if (badRot === 0) {
+  console.log(`  OK   ${SCREEN_ROTATIONS.length} orientações (0/90/180/270) descritas no manifesto`);
+}
+
+console.log('\n[8] Painel Clássico: os controles chegam no manifesto e viram widgets');
+{
+  const classico = {
+    fundoDeTexto: true,
+    brilho: 40,
+    barraFrente: { estilo: 'corPersonalizada', cor: '#00e5ff' },
+    barraFundo: { estilo: 'oculta', cor: '#000000' },
+    nomes: { userDefine1: 'Ryzen 7 5700X', userDefine2: 'GeForce RTX 5070', userDefine3: 'XPG 32GB', userDefine4: '' },
+    clima: 'Ensolarado · SO'
+  };
+  const m = TurzxLink.buildManifest({
+    media: DEFAULT_PREFERENCES.video, hudStyle: 'cyber', hudLayout: {}, rotation: 90, classico
+  });
+  const widgets = montarWidgetsClassicos(classico, 90);
+  const tela = screenSizeFor(90);
+
+  // Nome digitado no userDefine tem de aparecer como texto de um widget, e
+  // widget nenhum pode nascer fora da área de desenho — é o que o agente
+  // desenha na telinha física.
+  const nomeNaTela = widgets.some((w) => w.text === 'Ryzen 7 5700X');
+  const dentroDaTela = widgets.every((w) => w.x >= 0 && w.y >= 0 && w.x < tela.width && w.y < tela.height);
+
+  const ok =
+    m.device.brightness === 40 &&
+    m.hud.textBackground === true &&
+    m.hud.statusBar.front.cor === '#00e5ff' &&
+    m.hud.statusBar.back === null &&
+    nomeNaTela && dentroDaTela;
+
+  if (!ok) {
+    failures++;
+    console.log('  FAIL', JSON.stringify({ brightness: m.device.brightness, statusBar: m.hud.statusBar, nomeNaTela, dentroDaTela }));
+  } else {
+    console.log(`  OK   brilho 40%, barra de fundo oculta, ${widgets.length} widgets dentro de ${tela.width}×${tela.height}`);
+  }
+}
 
 await server.close();
 console.log(`\n${failures === 0 ? '✔ Todos os checks passaram' : `✘ ${failures} falha(s)`}\n`);

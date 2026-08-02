@@ -33,12 +33,33 @@ function tipoValido(tipo) {
   return TIPOS_DO_RENDERER.has(tipo) ? tipo : 'value';
 }
 
+export const ROTACOES_VALIDAS = [0, 90, 180, 270];
+
+/** Qualquer coisa que não seja 0/90/180/270 vira 0 — telinha deitada, o padrão. */
+export function normalizarRotacao(valor) {
+  const graus = Number(valor);
+  return ROTACOES_VALIDAS.includes(graus) ? graus : 0;
+}
+
+/**
+ * Área de desenho para uma rotação, dado o painel físico. De pé (90/270) os
+ * lados trocam: os widgets foram posicionados em 320×480, não em 480×320.
+ */
+export function areaDeDesenho(rotacao, largura = 480, altura = 320) {
+  const graus = normalizarRotacao(rotacao);
+  return graus === 90 || graus === 270
+    ? { rotacao: graus, largura: altura, altura: largura }
+    : { rotacao: graus, largura, altura };
+}
+
 /**
  * @param {object} manifest manifesto do painel (ou já no formato do renderer)
- * @param {object} opcoes   { largura, altura }
- * @returns {{ theme: object, background: object }}
+ * @param {object} opcoes   { largura, altura } do PAINEL FÍSICO e `rotacao`
+ *                          opcional para sobrepor a do manifesto (flag da CLI)
+ * @returns {{ theme: object, background: object }} — `theme.rotacao`,
+ *          `theme.largura` e `theme.altura` descrevem a área de desenho.
  */
-export function manifestoParaTema(manifest, { largura = 480, altura = 320 } = {}) {
+export function manifestoParaTema(manifest, { largura = 480, altura = 320, rotacao } = {}) {
   if (!manifest || typeof manifest !== 'object') {
     throw new Error('Manifesto vazio ou inválido.');
   }
@@ -47,6 +68,12 @@ export function manifestoParaTema(manifest, { largura = 480, altura = 320 } = {}
   if (Array.isArray(manifest.widgets)) {
     return { theme: manifest, background: manifest.background || null };
   }
+
+  const tela = areaDeDesenho(
+    rotacao ?? manifest.device?.rotation,
+    largura,
+    altura
+  );
 
   const hud = manifest.hud || {};
   const layout = hud.widgets || {};
@@ -80,11 +107,12 @@ export function manifestoParaTema(manifest, { largura = 480, altura = 320 } = {}
       };
     })
     // Widget fora da tela não é erro do usuário: o site permite arrastar até a
-    // borda. Empurramos para dentro em vez de descartar.
+    // borda. Empurramos para dentro em vez de descartar. Com a telinha de pé a
+    // caixa é 320×480, então é contra ela que o limite é medido.
     .map((w) => ({
       ...w,
-      x: Math.min(w.x, largura - 20),
-      y: Math.min(w.y, altura - 14)
+      x: Math.min(w.x, tela.largura - 20),
+      y: Math.min(w.y, tela.altura - 14)
     }));
 
   const fundo = manifest.background || {};
@@ -94,6 +122,14 @@ export function manifestoParaTema(manifest, { largura = 480, altura = 320 } = {}
       nome: hud.name || hud.style || 'HUD',
       style: hud.style || 'cyber',
       art: hud.art || null,
+      // Como a telinha está montada e, por consequência, em que caixa este HUD
+      // foi desenhado. O agente gira o framebuffer com base nisso.
+      rotacao: tela.rotacao,
+      largura: tela.largura,
+      altura: tela.altura,
+      // Brilho salvo no Painel Clássico (0–100). `undefined` quando o manifesto
+      // vem de uma versão anterior — aí vale o padrão da CLI.
+      brilho: typeof manifest.device?.brightness === 'number' ? manifest.device.brightness : undefined,
       accent,
       muted: secondary,
       // O painel escurece o fundo por trás do HUD; a telinha precisa do mesmo

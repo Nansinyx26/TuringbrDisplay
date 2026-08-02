@@ -5,7 +5,7 @@
   "type": "module",
   "description": "API da comunidade de temas AuraVision (Telinha Turzx 3.5\" IPS 480x320).",
   "engines": {
-    "node": ">=20"
+    "node": ">=20 <27"
   },
   "scripts": {
     "dev": "node --watch src/server.js",

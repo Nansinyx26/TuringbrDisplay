@@ -14,6 +14,9 @@ services:
     # disponível e aceite a latência; o Render free não tem região no Brasil.
     region: oregon
     rootDir: server
+    # npm ci, nunca `npm install` antes: o install reescreveria o lock e o ci
+    # apagaria o node_modules logo em seguida — o dobro do tempo, sem a
+    # reprodutibilidade. E a API é Node puro: NÃO existe script de build.
     buildCommand: npm ci
     startCommand: node src/server.js
     healthCheckPath: /api/v1/health

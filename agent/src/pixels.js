@@ -96,6 +96,44 @@ export function decodeRegion(encoding, data, pixelCount) {
   return encoding === ENCODING.RLE565 ? rleDecode(data, pixelCount) : bufferToRgb565(data);
 }
 
+/**
+ * Gira um framebuffer RGB565 em múltiplos de 90°, no sentido horário.
+ *
+ * É isto que sustenta a telinha montada de pé ou de cabeça para baixo: o HUD é
+ * composto na área de desenho que o usuário vê (320×480 em pé) e girado aqui
+ * para o formato nativo do painel (480×320) antes de virar bytes na serial.
+ *
+ * @returns {{ data: Uint16Array, width: number, height: number }} em 90°/270°
+ *          os lados trocam de lugar.
+ */
+export function rotateFramebuffer(src, width, height, degrees = 0) {
+  const deg = (((Math.round(degrees / 90) * 90) % 360) + 360) % 360;
+  if (deg === 0) return { data: src, width, height };
+
+  const out = new Uint16Array(width * height);
+
+  if (deg === 180) {
+    const last = width * height - 1;
+    for (let i = 0; i <= last; i++) out[i] = src[last - i];
+    return { data: out, width, height };
+  }
+
+  // 90° e 270° trocam os lados do retângulo.
+  const outWidth = height;
+  const outHeight = width;
+
+  for (let y = 0; y < outHeight; y++) {
+    for (let x = 0; x < outWidth; x++) {
+      const source = deg === 90
+        ? (height - 1 - x) * width + y   // horário
+        : x * width + (width - 1 - y);   // anti-horário (270° horário)
+      out[y * outWidth + x] = src[source];
+    }
+  }
+
+  return { data: out, width: outWidth, height: outHeight };
+}
+
 /** Recorta um retângulo de um framebuffer RGB565. */
 export function cropRegion(frame, frameWidth, { x, y, width, height }) {
   const out = new Uint16Array(width * height);

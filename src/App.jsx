@@ -7,6 +7,7 @@ import { VideoControlsPanel } from './components/VideoControlsPanel';
 import { ThemeSelector } from './components/ThemeSelector';
 import { ThemePreview } from './components/ThemePreview';
 import { TurzxDisplayMode } from './components/TurzxDisplayMode';
+import { PainelClassico } from './components/PainelClassico';
 import { TurzxGuidePanel } from './components/TurzxGuidePanel';
 import { HudShowcasePage } from './components/HudShowcasePage';
 import { AuthModal } from './components/AuthModal';
@@ -197,6 +198,18 @@ export default function App() {
 
   const handleToggleAutoSync = (enabled) => {
     setConfig(prev => ({ ...prev, hud: { ...prev.hud, autoSync: enabled } }));
+  };
+
+  // Como a telinha está montada no gabinete: 0/180 = deitada, 90/270 = de pé.
+  // Muda a área de desenho do HUD, então vive junto do resto da config do HUD.
+  const handleChangeRotation = (rotation) => {
+    setConfig(prev => ({ ...prev, hud: { ...prev.hud, rotation: Number(rotation) || 0 } }));
+  };
+
+  // Painel Clássico: cada controle grava um pedaço de `classico`, sem tocar no
+  // resto da config (o brilho não pode zerar as cores das barras, por exemplo).
+  const handleAlterarClassico = (patch) => {
+    setConfig(prev => ({ ...prev, classico: { ...prev.classico, ...patch } }));
   };
 
   const handleAddCustomVideo = (customVideoItem) => {
@@ -444,8 +457,29 @@ export default function App() {
               onChangeHudStyle={handleChangeHudStyle}
               onToggleHudWidget={handleToggleHudWidget}
               onToggleAutoSync={handleToggleAutoSync}
+              onChangeRotation={handleChangeRotation}
               onApplyVideo={handleApplyVideo}
               onNavigateToGuide={() => setActiveTab('guide')}
+            />
+          </div>
+        )}
+
+        {activeTab === 'classico' && (
+          <div className="glass-card tab-content-card">
+            <div className="section-title">
+              <h2>{t.navClassico}</h2>
+              <p>
+                A janela do app original da telinha, em português: rotação, fundo de texto, tema,
+                nomes das peças (userDefine), brilho, barras de status e o par Executar / Parar.
+              </p>
+            </div>
+            <PainelClassico
+              config={config}
+              onAlterarClassico={handleAlterarClassico}
+              onChangeRotation={handleChangeRotation}
+              onApplyVideo={handleApplyVideo}
+              onChangeHudStyle={handleChangeHudStyle}
+              onNavegar={setActiveTab}
             />
           </div>
         )}
@@ -515,10 +549,10 @@ export default function App() {
         {activeTab === 'guide' && (
           <div className="glass-card tab-content-card">
             <TurzxGuidePanel
-              manifest={TurzxLink.buildManifest({ media: config.video, hudStyle: config.hud.style, hudLayout: config.hud.layout })}
+              manifest={TurzxLink.buildManifest({ media: config.video, hudStyle: config.hud.style, hudLayout: config.hud.layout, rotation: config.hud.rotation })}
               onExportPackage={() => {
                 const slug = (config.video.title || 'tema').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                const manifest = TurzxLink.buildManifest({ media: config.video, hudStyle: config.hud.style, hudLayout: config.hud.layout });
+                const manifest = TurzxLink.buildManifest({ media: config.video, hudStyle: config.hud.style, hudLayout: config.hud.layout, rotation: config.hud.rotation });
                 ThemeStorage.downloadJSON(manifest, `turzx-${config.hud.style}-${slug}.json`);
               }}
             />

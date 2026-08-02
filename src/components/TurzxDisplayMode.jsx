@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Clock, Monitor, Send, Sparkles, Check, Layers, Code,
-  Film, Move, Settings, Sliders, Palette, Activity, BarChart2, Radio
+  Film, Move, Settings, Sliders, Palette, Activity, BarChart2, Radio, RotateCw
 } from 'lucide-react';
 import {
   READY_HUD_GIF_THEMES,
@@ -13,8 +13,17 @@ import {
   SENSOR_FIELDS,
   SENSOR_BY_ID,
   WIDGET_LIBRARY,
-  WIDGET_CATEGORIES
+  WIDGET_CATEGORIES,
+  SCREEN_ROTATIONS,
+  screenSizeFor
 } from '../services/UserPreferences';
+import {
+  buildInitialTelemetry,
+  driftTelemetry,
+  formatSensorValue,
+  calcPercent,
+  getSensorShortName
+} from '../services/telemetria';
 import { TurzxLink } from '../services/TurzxLink';
 import { ThemeStorage } from '../services/ThemeStorage';
 import { TurzxAutoConnectBar } from './TurzxAutoConnectBar';
@@ -34,28 +43,6 @@ const isStaticMedia = (media) =>
   || ['gif', 'image', 'jpg', 'png', 'webp'].includes(media?.type)
   || /\.(gif|jpe?g|png|webp)$/i.test(media?.url || '');
 
-// Nome curto sugerido para um sensor — usado quando o widget ainda não tem
-// nome escolhido à mão pelo usuário.
-const getSensorShortName = (fieldId) => SENSOR_BY_ID[fieldId]?.short || '';
-
-// Retorna unidade e max para um campo de sensor
-const getSensorMeta = (fieldId) => SENSOR_BY_ID[fieldId] || { unit: '', max: 100 };
-
-// Formata o valor do telemetry para exibição
-const formatSensorValue = (value, fieldId) => {
-  if (value === undefined || value === null) return '--';
-  const { unit } = getSensorMeta(fieldId);
-  const rounded = typeof value === 'number' ? (Number.isInteger(value) ? value : value.toFixed(1)) : value;
-  return `${rounded} ${unit}`.trim();
-};
-
-// Calcula porcentagem para gauge/bar (garante 0-100)
-const calcPercent = (value, fieldId) => {
-  if (value === undefined || value === null) return 50;
-  const { max } = getSensorMeta(fieldId);
-  return Math.min(100, Math.max(0, (value / max) * 100));
-};
-
 // Estado inicial dos 50 widgets da biblioteca (posição, modelo e cor padrão).
 // Todos existem sempre; o layout do HUD decide quais aparecem na telinha.
 const buildInitialWidgets = () => WIDGET_LIBRARY.reduce((acc, w) => {
@@ -72,24 +59,14 @@ const buildInitialWidgets = () => WIDGET_LIBRARY.reduce((acc, w) => {
   return acc;
 }, {});
 
-// Telemetria simulada da prévia: cada sensor anda dentro da própria faixa.
-const buildInitialTelemetry = () => SENSOR_FIELDS.reduce((acc, s) => {
-  const [min, max] = s.sim;
-  acc[s.id] = Math.round(((min + max) / 2) * 10) / 10;
-  return acc;
-}, {});
+// Margem de segurança para um widget não ser arrastado para fora da tela: o
+// bloco mais largo (barra) tem ~130 px e o mais alto (anel), ~40 px.
+const WIDGET_MARGIN = { x: 100, y: 40 };
 
-const driftTelemetry = (prev) => {
-  const next = { ...prev };
-  SENSOR_FIELDS.forEach((s) => {
-    const [min, max] = s.sim;
-    const span = max - min;
-    const step = (Math.random() - 0.5) * span * 0.18;
-    const value = Math.min(max, Math.max(min, (prev[s.id] ?? (min + max) / 2) + step));
-    next[s.id] = span > 20 ? Math.round(value) : Math.round(value * 10) / 10;
-  });
-  return next;
-};
+const clampToScreen = (widget, screen) => ({
+  x: Math.max(0, Math.min(screen.width - WIDGET_MARGIN.x, widget.x)),
+  y: Math.max(0, Math.min(screen.height - WIDGET_MARGIN.y, widget.y))
+});
 
 export const TurzxDisplayMode = ({
   currentVideo,
@@ -97,6 +74,7 @@ export const TurzxDisplayMode = ({
   onChangeHudStyle,
   onToggleHudWidget,
   onToggleAutoSync,
+  onChangeRotation,
   onApplyVideo,
   onNavigateToGuide
 }) => {
@@ -144,6 +122,9 @@ export const TurzxDisplayMode = ({
   const hudArt = hud.art || null;
   const baseModel = HUD_MODELS.find((m) => m.id === hudStyle) || HUD_MODELS[0];
 
+  // Telinha de pé (90/270) desenha em 320×480; deitada (0/180), em 480×320.
+  const screen = screenSizeFor(hud.rotation);
+
   // A arte escolhida em Arts & HUDs manda nas cores; sem arte, vale o modelo.
   const hudModel = useMemo(() => (
     hudArt
@@ -166,6 +147,23 @@ export const TurzxDisplayMode = ({
     });
   }, [hudArt]);
 
+  // Girar a telinha encolhe um dos lados: quem estava em x=380 na horizontal
+  // ficaria fora da tela em pé. Puxa todo mundo para dentro da nova caixa.
+  useEffect(() => {
+    setWidgetsState((prev) => {
+      let mudou = false;
+      const next = {};
+      Object.values(prev).forEach((w) => {
+        const { x, y } = clampToScreen(w, screen);
+        if (x !== w.x || y !== w.y) mudou = true;
+        next[w.id] = x === w.x && y === w.y ? w : { ...w, x, y };
+      });
+      return mudou ? next : prev;
+    });
+    // `screen` é uma entrada de SCREEN_ROTATIONS: a referência só muda quando a
+    // orientação muda de verdade, então o efeito não roda a cada render.
+  }, [screen]);
+
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
@@ -176,7 +174,8 @@ export const TurzxDisplayMode = ({
     return () => clearInterval(interval);
   }, []);
 
-  // LÓGICA DE ARRASTAR E SOLTAR (DRAG & DROP) NA TELA 480×320
+  // LÓGICA DE ARRASTAR E SOLTAR (DRAG & DROP) NA ÁREA DE DESENHO ATIVA
+  // (480×320 deitada, 320×480 de pé)
   const handleStartDrag = (widgetId, e) => {
     e.stopPropagation();
     setSelectedWidgetId(widgetId);
@@ -186,8 +185,8 @@ export const TurzxDisplayMode = ({
     if (!canvasElem) return;
 
     const rect = canvasElem.getBoundingClientRect();
-    const scaleX = 480 / rect.width;
-    const scaleY = 320 / rect.height;
+    const scaleX = screen.width / rect.width;
+    const scaleY = screen.height / rect.height;
 
     const startX = e.clientX;
     const startY = e.clientY;
@@ -197,8 +196,10 @@ export const TurzxDisplayMode = ({
       const deltaX = Math.round((moveEvent.clientX - startX) * scaleX);
       const deltaY = Math.round((moveEvent.clientY - startY) * scaleY);
 
-      const newX = Math.max(0, Math.min(380, initialPos.x + deltaX));
-      const newY = Math.max(0, Math.min(280, initialPos.y + deltaY));
+      const { x: newX, y: newY } = clampToScreen(
+        { x: initialPos.x + deltaX, y: initialPos.y + deltaY },
+        screen
+      );
 
       setWidgetsState((prev) => ({
         ...prev,
@@ -222,7 +223,9 @@ export const TurzxDisplayMode = ({
 
   // Manifesto reconstruído com widgets posicionados
   const manifest = useMemo(() => {
-    const baseManifest = TurzxLink.buildManifest({ media: currentVideo, hudStyle, hudLayout: layout, hudModel });
+    const baseManifest = TurzxLink.buildManifest({
+      media: currentVideo, hudStyle, hudLayout: layout, hudModel, rotation: screen.id
+    });
     return {
       ...baseManifest,
       hud: {
@@ -230,7 +233,7 @@ export const TurzxDisplayMode = ({
         customWidgets: Object.values(widgetsState).filter((w) => layout[w.id])
       }
     };
-  }, [currentVideo, hudStyle, layout, hudModel, widgetsState]);
+  }, [currentVideo, hudStyle, layout, hudModel, widgetsState, screen.id]);
 
   const formattedDate = time.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const formattedTime = time.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -242,6 +245,7 @@ export const TurzxDisplayMode = ({
   useEffect(() => {
     const jsonObj = {
       device: manifest.device.resolution,
+      rotacao: manifest.device.rotation,
       hud: manifest.hud.style,
       campos: manifest.telemetry.fields,
       fundo: manifest.background.file || manifest.background.title || 'circuit-pulse.gif',
@@ -292,6 +296,13 @@ export const TurzxDisplayMode = ({
         onChangeHudStyle(parsed.hud);
       }
 
+      // Girar pelo JSON vale como girar pelos botões: a área de desenho muda
+      // e o efeito de reposicionamento recoloca os blocos dentro dela.
+      const rotacaoValida = SCREEN_ROTATIONS.some((r) => r.id === Number(parsed.rotacao));
+      if (rotacaoValida && Number(parsed.rotacao) !== screen.id && onChangeRotation) {
+        onChangeRotation(Number(parsed.rotacao));
+      }
+
       if (Array.isArray(parsed.widgets)) {
         setWidgetsState((prev) => {
           const next = { ...prev };
@@ -307,8 +318,7 @@ export const TurzxDisplayMode = ({
               customLabel: hasLabel ? true : current.customLabel,
               text: typeof w.text === 'string' ? w.text : current.text,
               color: w.color || current.color,
-              x: w.x ?? current.x,
-              y: w.y ?? current.y
+              ...clampToScreen({ x: w.x ?? current.x, y: w.y ?? current.y }, screen)
             };
           });
           return next;
@@ -357,6 +367,9 @@ export const TurzxDisplayMode = ({
       if (key === 'field' && !current.customLabel) {
         next.label = getSensorShortName(val) || current.label || current.id.toUpperCase();
       }
+
+      // Digitar 400 em X com a telinha de pé colocaria o bloco fora do painel.
+      if (key === 'x' || key === 'y') Object.assign(next, clampToScreen(next, screen));
 
       return { ...prev, [selectedWidgetId]: next };
     });
@@ -420,7 +433,10 @@ export const TurzxDisplayMode = ({
       <div className="section-header flex-title-between">
         <div className="flex-title">
           <Monitor size={20} className="icon-accent" />
-          <h3>Editor Interativo de Widgets & Tela Turzx 3.5" IPS (480×320)</h3>
+          <h3>
+            Editor Interativo de Widgets & Tela Turzx 3.5" IPS
+            {' '}({screen.width}×{screen.height} · {screen.posture === 'portrait' ? 'de pé' : 'deitada'})
+          </h3>
         </div>
         <div className="action-buttons-group">
           <span className="badge-pill mini">🎯 Clique & Arraste qualquer Widget na tela</span>
@@ -433,6 +449,42 @@ export const TurzxDisplayMode = ({
               <Send size={15} /> 🚀 Usar Este Tema na Telinha Física
             </button>
           )}
+        </div>
+      </div>
+
+      {/* ---- Seletor de Orientação: de pé ou deitada ---- */}
+      <div className="screen-rotation-picker">
+        <div className="rotation-picker-head">
+          <RotateCw size={15} className="icon-accent" />
+          <strong>Como a telinha está montada</strong>
+          <small>
+            O painel é sempre 480×320 — girar muda a área de desenho e o lado do cabo.
+            O agente gira os pixels antes de mandar, então o HUD chega em pé na sua tela.
+          </small>
+        </div>
+
+        <div className="rotation-option-grid">
+          {SCREEN_ROTATIONS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={`rotation-option ${screen.id === option.id ? 'active' : ''} posture-${option.posture}`}
+              onClick={() => onChangeRotation?.(option.id)}
+              title={option.description}
+              aria-pressed={screen.id === option.id}
+            >
+              <span className={`rotation-shape shape-${option.posture} usb-${option.usb}`} aria-hidden="true">
+                <span className="rotation-shape-usb"></span>
+              </span>
+              <span className="rotation-option-text">
+                <strong>{option.name}</strong>
+                <small>{option.width}×{option.height} px · cabo {({
+                  right: 'à direita', left: 'à esquerda', top: 'para cima', bottom: 'para baixo'
+                })[option.usb]}</small>
+              </span>
+              {screen.id === option.id && <Check size={13} className="rotation-option-check" />}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -459,7 +511,16 @@ export const TurzxDisplayMode = ({
       <div className="turzx-build-area">
         {/* ---- MOLDURA INTERATIVA 3.5 IPS (ARRASTAR WIDGETS) ---- */}
         <div className="turzx-bezel-stage">
-          <div className="turzx-physical-bezel">
+          <div
+            className={`turzx-physical-bezel posture-${screen.posture} usb-${screen.usb}`}
+            style={{ '--screen-w': `${screen.width}px`, '--screen-h': `${screen.height}px` }}
+          >
+            {/* Conector físico: mostra por onde o cabo sai nesta montagem — é o
+                que diferencia 0° de 180°, já que o conteúdo fica em pé nos dois. */}
+            <span className="bezel-usb-port" title={`Cabo USB-C nesta orientação (${screen.name})`}>
+              USB-C
+            </span>
+
             <div className="bezel-header">
               <span className="bezel-brand">
                 TURZX 3.5" IPS HARDWARE
@@ -477,7 +538,7 @@ export const TurzxDisplayMode = ({
                     🔌 USB DESCONECTADO (Conectar)
                   </button>
                 )}
-                <span className="bezel-resolution">480 × 320 px</span>
+                <span className="bezel-resolution">{screen.width} × {screen.height} px</span>
               </div>
             </div>
 
@@ -621,7 +682,8 @@ export const TurzxDisplayMode = ({
             </div>
 
             <div className="bezel-footer">
-              85 × 55 mm · USB-C · 480×320 nativo · Clique em qualquer bloco para editar o modelo
+              85 × 55 mm · USB-C · painel 480×320 nativo · {screen.name}
+              {' '}· Clique em qualquer bloco para editar o modelo
             </div>
           </div>
         </div>
@@ -729,7 +791,7 @@ export const TurzxDisplayMode = ({
                   <input
                     type="number"
                     min="0"
-                    max="400"
+                    max={screen.width - WIDGET_MARGIN.x}
                     className="inspector-input"
                     value={selectedWidget.x}
                     onChange={(e) => updateSelectedWidget('x', parseInt(e.target.value) || 0)}
@@ -740,7 +802,7 @@ export const TurzxDisplayMode = ({
                   <input
                     type="number"
                     min="0"
-                    max="280"
+                    max={screen.height - WIDGET_MARGIN.y}
                     className="inspector-input"
                     value={selectedWidget.y}
                     onChange={(e) => updateSelectedWidget('y', parseInt(e.target.value) || 0)}

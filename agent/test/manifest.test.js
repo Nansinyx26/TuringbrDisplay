@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { manifestoParaTema, caminhoDoFundo } from '../src/manifest.js';
+import { manifestoParaTema, caminhoDoFundo, areaDeDesenho, normalizarRotacao } from '../src/manifest.js';
 import { SENSOR_MAP, comCamposDoPainel } from '../src/sensorMap.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -159,4 +159,94 @@ test('todo sensor do painel tem tradução no agente', () => {
 
   const semTraducao = idsDoPainel.filter((id) => !SENSOR_MAP[id]);
   assert.deepEqual(semTraducao, [], `sensores sem mapeamento no agente: ${semTraducao.join(', ')}`);
+});
+
+// ---------------------------------------------------------------------------
+// Orientação: telinha deitada (0/180) ou de pé (90/270)
+// ---------------------------------------------------------------------------
+
+test('manifesto sem rotação continua deitado em 480x320', () => {
+  const { theme } = manifestoParaTema(manifestoDoPainel);
+  assert.equal(theme.rotacao, 0);
+  assert.equal(theme.largura, 480);
+  assert.equal(theme.altura, 320);
+});
+
+test('telinha de pé troca os lados da área de desenho', () => {
+  for (const graus of [90, 270]) {
+    const { theme } = manifestoParaTema({
+      ...manifestoDoPainel,
+      device: { ...manifestoDoPainel.device, rotation: graus }
+    });
+    assert.equal(theme.rotacao, graus);
+    assert.equal(theme.largura, 320, `${graus}° precisa desenhar em 320 de largura`);
+    assert.equal(theme.altura, 480);
+  }
+});
+
+test('deitada 180° mantém 480x320 — muda o lado do cabo, não a caixa', () => {
+  const { theme } = manifestoParaTema({
+    ...manifestoDoPainel,
+    device: { ...manifestoDoPainel.device, rotation: 180 }
+  });
+  assert.equal(theme.rotacao, 180);
+  assert.equal(theme.largura, 480);
+  assert.equal(theme.altura, 320);
+});
+
+test('rotação inválida não quebra o tema: cai na posição nativa', () => {
+  const { theme } = manifestoParaTema({
+    ...manifestoDoPainel,
+    device: { ...manifestoDoPainel.device, rotation: 45 }
+  });
+  assert.equal(theme.rotacao, 0);
+  assert.equal(normalizarRotacao('banana'), 0);
+  assert.equal(normalizarRotacao('180'), 180, 'número em texto ainda vale');
+});
+
+test('a flag da CLI ganha da rotação salva no manifesto', () => {
+  const { theme } = manifestoParaTema(
+    { ...manifestoDoPainel, device: { ...manifestoDoPainel.device, rotation: 0 } },
+    { rotacao: 90 }
+  );
+  assert.equal(theme.rotacao, 90);
+  assert.equal(theme.largura, 320);
+});
+
+test('de pé, o widget é puxado para dentro de 320x480 (e não de 480x320)', () => {
+  const { theme } = manifestoParaTema({
+    ...manifestoDoPainel,
+    device: { ...manifestoDoPainel.device, rotation: 90 },
+    hud: {
+      ...manifestoDoPainel.hud,
+      widgets: {},
+      customWidgets: [{ id: 'fps', type: 'value', field: 'fps', x: 460, y: 300 }]
+    }
+  });
+
+  const w = theme.widgets[0];
+  assert.ok(w.x <= 320 - 20, `x=${w.x} saiu da tela em pé`);
+  assert.equal(w.y, 300, 'em pé sobra altura: y=300 continua válido');
+});
+
+test('areaDeDesenho é simétrica: girar duas vezes 90° volta ao mesmo formato', () => {
+  const emPe = areaDeDesenho(90);
+  const deitada = areaDeDesenho(180);
+  assert.deepEqual(
+    [emPe.largura, emPe.altura],
+    [deitada.altura, deitada.largura]
+  );
+});
+
+test('brilho do Painel Clássico atravessa o manifesto; ausente, fica indefinido', () => {
+  const { theme } = manifestoParaTema({
+    ...manifestoDoPainel,
+    device: { ...manifestoDoPainel.device, brightness: 35 }
+  });
+  assert.equal(theme.brilho, 35);
+
+  // Manifesto de versão anterior não tem o campo: o agente precisa cair no
+  // padrão da CLI em vez de mandar SET_BRIGHTNESS com NaN.
+  const { theme: antigo } = manifestoParaTema(manifestoDoPainel);
+  assert.equal(antigo.brilho, undefined);
 });

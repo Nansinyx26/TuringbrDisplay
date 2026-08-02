@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Film, Sliders, Palette, Zap, CheckCircle2, Moon, Sun, Activity, Upload, Monitor, Globe,
   HelpCircle, Layers, Download, ChevronLeft, ChevronRight, Menu, X,
-  Cloud, CloudOff, CloudCheck, AlertCircle, Users, Send, UserCircle
+  Cloud, CloudOff, CloudCheck, AlertCircle, Users, Send, UserCircle, LayoutPanelLeft
 } from 'lucide-react';
 import { translations } from '../services/i18n';
 import { CloudSync } from '../services/CloudSync';
@@ -82,6 +82,7 @@ export const Navbar = ({
   const tabsList = [
     { id: 'dashboard', label: t.navDashboard, icon: Activity },
     { id: 'turzxMode', label: t.navTurzxMode, icon: Monitor },
+    { id: 'classico', label: t.navClassico, icon: LayoutPanelLeft },
     { id: 'gallery', label: t.navGallery, icon: Film },
     { id: 'upload', label: t.navUpload, icon: Upload },
     { id: 'videoControls', label: t.navControls, icon: Sliders },

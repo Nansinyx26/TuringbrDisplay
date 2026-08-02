@@ -18,6 +18,74 @@ const jpg = (file) => `${BASE}images/${file}.jpg`;
 export const TURZX_NATIVE_RESOLUTION = '480×320';
 
 // ============================================================
+// ORIENTAÇÃO — como a telinha está parafusada no gabinete
+// ============================================================
+// O painel físico é SEMPRE 480×320; girar não muda o hardware. O que muda é:
+//
+//   1. a área de desenho (de pé vira 320×480, e é nessa caixa que os widgets
+//      são posicionados e arrastados);
+//   2. o lado por onde o cabo USB-C sai;
+//   3. o quanto o agente precisa girar o framebuffer antes de mandar os pixels
+//      — o conteúdo gira ao contrário da telinha, senão sai de cabeça pra baixo.
+//
+// `id` = graus no sentido horário em relação à posição nativa (deitada, cabo à
+// direita). Escolha a que bate com o seu suporte: quem monta a telinha em pé
+// usa 90° ou 270°; quem monta deitada mas com o cabo do outro lado usa 180°.
+export const TURZX_PANEL = { width: 480, height: 320 };
+
+export const SCREEN_ROTATIONS = [
+  {
+    id: 0,
+    name: 'Deitada · 0°',
+    short: '0°',
+    posture: 'landscape',
+    width: 480,
+    height: 320,
+    usb: 'right',
+    description: 'Posição nativa de fábrica, cabo USB-C saindo pela direita.'
+  },
+  {
+    id: 90,
+    name: 'De pé · 90°',
+    short: '90°',
+    posture: 'portrait',
+    width: 320,
+    height: 480,
+    usb: 'bottom',
+    description: 'Em pé, girada no sentido horário — o cabo desce por baixo.'
+  },
+  {
+    id: 180,
+    name: 'Deitada · 180°',
+    short: '180°',
+    posture: 'landscape',
+    width: 480,
+    height: 320,
+    usb: 'left',
+    description: 'Deitada de cabeça para baixo, cabo saindo pela esquerda.'
+  },
+  {
+    id: 270,
+    name: 'De pé · 270°',
+    short: '270°',
+    posture: 'portrait',
+    width: 320,
+    height: 480,
+    usb: 'top',
+    description: 'Em pé, girada no anti-horário — o cabo sobe por cima.'
+  }
+];
+
+export const ROTATION_BY_ID = SCREEN_ROTATIONS.reduce((acc, r) => {
+  acc[r.id] = r;
+  return acc;
+}, {});
+
+/** Área de desenho para uma rotação. Valor inválido cai na posição nativa. */
+export const screenSizeFor = (rotation) =>
+  ROTATION_BY_ID[Number(rotation) || 0] || SCREEN_ROTATIONS[0];
+
+// ============================================================
 // PACOTE NATIVO — 50 cenas × 3 formatos, geradas em 480×320
 // ============================================================
 
@@ -397,9 +465,24 @@ export const DEFAULT_PREFERENCES = {
     style: 'cyber',
     layout: { ...DEFAULT_HUD_LAYOUT },
     autoSync: true,
+    // Graus no sentido horário em que a telinha está montada (0/90/180/270).
+    rotation: 0,
     // Arte escolhida na aba Arts & HUDs (id, nome e cores). `null` = usa só o
     // modelo de estilo padrão.
     art: null
+  },
+  // Painel Clássico — os mesmos controles da janela do app original da telinha.
+  // A rotação NÃO vive aqui: é a mesma `hud.rotation` do resto do painel, senão
+  // as duas abas discordariam sobre como a telinha está montada.
+  classico: {
+    fundoDeTexto: false,
+    // 0 = apagada, 100 = brilho máximo (é o que o agente manda em SET_BRIGHTNESS).
+    brilho: 100,
+    barraFrente: { estilo: 'corPersonalizada', cor: '#00e5ff' },
+    barraFundo: { estilo: 'corPersonalizada', cor: '#000000' },
+    // Nome de cada peça, como os slots userDefine1..4 do original.
+    nomes: { userDefine1: '', userDefine2: '', userDefine3: '', userDefine4: '' },
+    clima: ''
   },
   accessibility: { reducedMotion: false, highContrast: false, lowHardwareMode: false },
   favorites: ['cyber-city', 'matrix-rain', 'synthwave-grid', 'deep-space'],

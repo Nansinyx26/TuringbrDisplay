@@ -57,6 +57,11 @@ export const TurzxGuidePanel = ({ manifest, onExportPackage }) => {
             <div className="active-theme-transmitting-meta">
               <span>Modelo HUD: <strong>{(manifest.hud.style || 'cyber').toUpperCase()}</strong></span>
               <span>Resolução: <strong>{manifest.device.resolution} IPS</strong></span>
+              <span>
+                Montagem: <strong>
+                  {manifest.device.orientation === 'portrait' ? 'de pé' : 'deitada'} · {manifest.device.rotation ?? 0}°
+                </strong>
+              </span>
               <span>Campos Ativos: <strong>{(manifest.telemetry.fields || []).join(', ')}</strong></span>
             </div>
           </div>

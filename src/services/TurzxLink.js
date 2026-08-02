@@ -5,6 +5,8 @@
 // "indisponível" e o caminho de entrega passa a ser o pacote exportado —
 // nunca fingimos uma conexão que não existe.
 
+import { screenSizeFor } from './UserPreferences';
+
 const DEVICE = {
   model: 'Turzx 3.5" IPS',
   width: 480,
@@ -244,19 +246,38 @@ export const TurzxLink = {
     }
   },
 
-  // Monta o manifesto que a telinha (ou o app Turzx) consome
-  buildManifest({ media, hudStyle, hudLayout, colors, hudModel }) {
+  // Monta o manifesto que a telinha (ou o app Turzx) consome.
+  //
+  // `resolution`/`width`/`height` descrevem a ÁREA DE DESENHO (320×480 com a
+  // telinha de pé), que é onde os widgets foram posicionados. O painel físico
+  // continua 480×320 e vai separado em `panel` — quem gira os pixels é o agente.
+  // `classico` é opcional: só o Painel Clássico o preenche, com os controles
+  // herdados da janela do app original (brilho, barras de status e fundo de
+  // texto). Sem ele o manifesto sai idêntico ao de antes.
+  buildManifest({ media, hudStyle, hudLayout, colors, hudModel, rotation = 0, classico = null }) {
+    const screen = screenSizeFor(rotation);
+    const barra = (b) => (b?.estilo === 'oculta' ? null : { estilo: b?.estilo || 'transparente', cor: b?.cor || null });
+
     return {
       format: 'turzx-screen-theme',
       version: '1.0',
       generatedAt: new Date().toISOString(),
       device: {
         model: DEVICE.model,
-        resolution: `${DEVICE.width}x${DEVICE.height}`,
-        width: DEVICE.width,
-        height: DEVICE.height,
-        orientation: 'landscape',
-        bus: DEVICE.bus
+        resolution: `${screen.width}x${screen.height}`,
+        width: screen.width,
+        height: screen.height,
+        rotation: screen.id,
+        orientation: screen.posture,
+        panel: {
+          width: DEVICE.width,
+          height: DEVICE.height,
+          resolution: `${DEVICE.width}x${DEVICE.height}`
+        },
+        bus: DEVICE.bus,
+        // 0–100. O agente manda isso em SET_BRIGHTNESS; a flag --brightness
+        // continua ganhando quando informada na linha de comando.
+        brightness: Math.max(0, Math.min(100, Number(classico?.brilho ?? 100)))
       },
       background: {
         id: media?.id || null,
@@ -277,7 +298,13 @@ export const TurzxLink = {
         name: hudModel?.name || hudStyle,
         accent: hudModel?.accent || colors?.primary || '#00f0ff',
         secondary: hudModel?.secondary || colors?.secondary || '#7c3aed',
-        widgets: hudLayout
+        widgets: hudLayout,
+        // Herdados do app original: tarja atrás do texto e as duas barras de
+        // status (frente e fundo). `null` = a barra não é desenhada.
+        textBackground: Boolean(classico?.fundoDeTexto),
+        statusBar: classico
+          ? { front: barra(classico.barraFrente), back: barra(classico.barraFundo) }
+          : null
       },
       telemetry: {
         source: 'host-agent',

@@ -19,16 +19,18 @@ import { fileURLToPath } from 'node:url';
 import { SensorReader } from './sensors.js';
 import { HudRenderer } from './renderer.js';
 import { loadMedia, solidClip } from './media.js';
-import { manifestoParaTema, caminhoDoFundo } from './manifest.js';
+import { manifestoParaTema, caminhoDoFundo, areaDeDesenho, normalizarRotacao, ROTACOES_VALIDAS } from './manifest.js';
 import { DeviceSimulator, LoopbackTransport } from './simulator.js';
 import {
   CMD, encodeFrame, buildFrameFull, buildFrameDelta, buildU8, FrameParser, parseAck, CMD_NAME
 } from './protocol.js';
-import { encodeRegion, cropRegion, diffRegions, rgb565ToRgba } from './pixels.js';
+import { encodeRegion, cropRegion, diffRegions, rotateFramebuffer, rgb565ToRgba } from './pixels.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PUBLIC = path.resolve(AQUI, '../../public');
 
+// Painel físico: não muda com a rotação. A área de DESENHO é que troca de lados
+// quando a telinha é montada de pé (320×480) — ver areaDeDesenho().
 const LARGURA = 480;
 const ALTURA = 320;
 
@@ -37,7 +39,9 @@ const ALTURA = 320;
 // ---------------------------------------------------------------------------
 
 function lerArgs(argv) {
-  const args = { fps: 10, brilho: 100, blockSize: 16 };
+  // `brilho` fica sem padrão de propósito: sem a flag, quem manda é o brilho
+  // salvo no manifesto (Painel Clássico), e só depois o 100 de fábrica.
+  const args = { fps: 10, blockSize: 16 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const valor = () => argv[++i];
@@ -47,6 +51,13 @@ function lerArgs(argv) {
     else if (a === '--baud') args.baud = Number(valor());
     else if (a === '--fps') args.fps = Number(valor());
     else if (a === '--brightness') args.brilho = Number(valor());
+    else if (a === '--rotate' || a === '-r') {
+      const bruto = valor();
+      args.rotacao = normalizarRotacao(bruto);
+      if (args.rotacao !== Number(bruto)) {
+        console.warn(`[tela] rotação "${bruto}" inválida — use ${ROTACOES_VALIDAS.join(' / ')}. Assumindo 0°.`);
+      }
+    }
     else if (a === '--out') args.saida = valor();
     else if (a === '--frames') args.limiteFrames = Number(valor());
     else if (a === '--list-ports') args.listarPortas = true;
@@ -63,7 +74,11 @@ Agente da Telinha Turzx 3.5" IPS (480x320)
   --port, -p <porta>    porta serial (COM5, /dev/ttyUSB0...)
   --baud <n>            baud rate (padrão 115200)
   --fps <n>             quadros por segundo (padrão 10)
-  --brightness <0-100>  brilho da telinha
+  --brightness <0-100>  brilho da telinha. Sem a flag, vale o brilho salvo no
+                        manifesto (Painel Clássico); sem ele, 100.
+  --rotate, -r <graus>  0 / 90 / 180 / 270 — como a telinha está montada.
+                        0 e 180 = deitada (480x320); 90 e 270 = de pé (320x480).
+                        Sem a flag, vale a orientação salva no manifesto.
   --out <arq.png>       no modo simulado, grava um PNG do que a telinha mostra
   --frames <n>          para depois de N quadros (útil em teste/CI)
   --list-ports          lista as portas seriais e sai
@@ -130,20 +145,21 @@ const TEMA_PADRAO = {
   ]
 };
 
-async function carregarTema(caminho) {
-  if (!caminho) return { theme: TEMA_PADRAO, background: null };
+async function carregarTema(caminho, rotacao) {
+  const padrao = { ...TEMA_PADRAO, ...areaDeDesenho(rotacao ?? 0, LARGURA, ALTURA) };
+  if (!caminho) return { theme: padrao, background: null };
 
   const bruto = JSON.parse(await readFile(caminho, 'utf8'));
-  const { theme, background } = manifestoParaTema(bruto, { largura: LARGURA, altura: ALTURA });
+  const { theme, background } = manifestoParaTema(bruto, { largura: LARGURA, altura: ALTURA, rotacao });
 
-  if (!theme.widgets.length) {
+  if (!theme.widgets?.length) {
     console.warn('[tema] o manifesto não trouxe nenhum widget ligado — usando o HUD padrão.');
-    return { theme: TEMA_PADRAO, background };
+    return { theme: { ...padrao, ...areaDeDesenho(theme.rotacao, LARGURA, ALTURA) }, background };
   }
   return { theme, background };
 }
 
-async function carregarFundo(background, pastaDoTema) {
+async function carregarFundo(background, pastaDoTema, { largura = LARGURA, altura = ALTURA } = {}) {
   const candidatos = [];
 
   if (background?.arquivo && pastaDoTema) {
@@ -156,7 +172,7 @@ async function carregarFundo(background, pastaDoTema) {
   for (const caminho of candidatos) {
     if (!existsSync(caminho)) continue;
     try {
-      const clip = await loadMedia(caminho, { width: LARGURA, height: ALTURA, fit: background?.fit || 'cover' });
+      const clip = await loadMedia(caminho, { width: largura, height: altura, fit: background?.fit || 'cover' });
       console.log(`[fundo] ${path.basename(caminho)} · ${clip.frameCount} quadro(s) · ${clip.kind}`);
       return clip;
     } catch (erro) {
@@ -167,7 +183,7 @@ async function carregarFundo(background, pastaDoTema) {
   if (background?.id) {
     console.warn(`[fundo] "${background.id}" não encontrado no pacote — usando gradiente.`);
   }
-  return solidClip({ width: LARGURA, height: ALTURA });
+  return solidClip({ width: largura, height: altura });
 }
 
 // ---------------------------------------------------------------------------
@@ -180,13 +196,26 @@ async function main() {
   if (args.ajuda) return console.log(AJUDA);
   if (args.listarPortas) return listarPortas();
 
-  const { theme, background } = await carregarTema(args.tema);
-  const clip = await carregarFundo(background, args.tema ? path.dirname(path.resolve(args.tema)) : null);
+  const { theme, background } = await carregarTema(args.tema, args.rotacao);
+
+  // Caixa em que o HUD é composto. Igual ao painel quando a telinha está
+  // deitada; com os lados trocados quando ela está de pé.
+  const tela = areaDeDesenho(theme.rotacao, LARGURA, ALTURA);
+
+  // O conteúdo gira ao CONTRÁRIO da telinha: telinha 90° no sentido horário
+  // pede o quadro girado 270°, senão o HUD chega deitado no painel.
+  const giroDoQuadro = (360 - tela.rotacao) % 360;
+
+  const clip = await carregarFundo(
+    background,
+    args.tema ? path.dirname(path.resolve(args.tema)) : null,
+    tela
+  );
 
   const sensores = new SensorReader({ intervalMs: 1000 });
   sensores.start();
 
-  const renderer = new HudRenderer({ width: LARGURA, height: ALTURA });
+  const renderer = new HudRenderer({ width: tela.largura, height: tela.altura });
 
   // --- transporte ---------------------------------------------------------
   let transporte;
@@ -228,7 +257,13 @@ async function main() {
   const enviar = (cmd, payload) => transporte.send(encodeFrame(cmd, payload, seq++ & 0xff));
 
   await enviar(CMD.HELLO, Buffer.alloc(0));
-  await enviar(CMD.SET_BRIGHTNESS, buildU8(Math.max(0, Math.min(100, args.brilho))));
+  // Precedência: flag da CLI > brilho salvo no manifesto > 100.
+  const brilho = args.brilho ?? theme.brilho ?? 100;
+  await enviar(CMD.SET_BRIGHTNESS, buildU8(Math.max(0, Math.min(100, brilho))));
+  // Quem gira é o host, não o firmware: as regiões sujas do FRAME_DELTA são
+  // calculadas em coordenadas do painel. Zerar aqui garante que uma sessão
+  // anterior não deixou o dispositivo girando os pixels uma segunda vez.
+  await enviar(CMD.SET_ORIENTATION, buildU8(0));
 
   // --- loop ---------------------------------------------------------------
   const intervalo = Math.max(33, Math.round(1000 / (args.fps || 10)));
@@ -261,12 +296,20 @@ async function main() {
 
   console.log(
     `[hud] "${theme.nome || 'tema'}" · ${theme.widgets.length} widget(s) · `
-    + `${args.fps} fps · ${simulador ? 'simulado' : args.porta}\n`
+    + `${args.fps} fps · ${simulador ? 'simulado' : args.porta}`
+  );
+  console.log(
+    `[tela] ${tela.rotacao === 90 || tela.rotacao === 270 ? 'de pé' : 'deitada'} `
+    + `${tela.rotacao}° · desenho ${tela.largura}x${tela.altura} · painel ${LARGURA}x${ALTURA}`
+    + `${giroDoQuadro ? ` · quadro girado ${giroDoQuadro}°` : ''}\n`
   );
 
   while (rodando) {
     const t0 = Date.now();
-    const frame = renderer.render(clip.frameAt(t0 - inicio), theme, sensores.snapshot());
+    const composto = renderer.render(clip.frameAt(t0 - inicio), theme, sensores.snapshot());
+
+    // Da área de desenho para o formato nativo do painel.
+    const { data: frame } = rotateFramebuffer(composto, tela.largura, tela.altura, giroDoQuadro);
 
     // Primeiro quadro vai inteiro; os seguintes, só as faixas que mudaram.
     const regioes = diffRegions(anterior, frame, LARGURA, ALTURA, args.blockSize);

@@ -762,9 +762,12 @@ body {
   border: 1px solid var(--border);
 }
 
-/* Physical Metal Bezel Mockup — dimensionado para conter a tela 480x320 real */
+/* Physical Metal Bezel Mockup — acompanha a área de desenho ativa: 480x320
+   deitada (padrão), 320x480 com a telinha montada de pé. */
 .turzx-physical-bezel {
-  width: 528px;
+  --screen-w: 480px;
+  --screen-h: 320px;
+  width: calc(var(--screen-w) + 48px);
   background: linear-gradient(145deg, #1f242d 0%, #0d0f14 100%);
   border: 3px solid #384252;
   border-radius: 18px;
@@ -774,6 +777,23 @@ body {
   flex-direction: column;
   gap: 12px;
   position: relative;
+}
+
+.bezel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.turzx-physical-bezel.posture-portrait .bezel-header {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.turzx-physical-bezel.posture-portrait .bezel-header-right {
+  justify-content: space-between;
 }
 
 .bezel-brand {
@@ -790,11 +810,50 @@ body {
   text-align: center;
 }
 
-/* Screen Canvas — 480x320 exatos, prévia 1:1 com o hardware */
+/* Conector USB-C desenhado na borda em que ele realmente fica nesta montagem.
+   É o único sinal visual que separa 0° de 180°, já que o conteúdo aparece em pé
+   nas duas — a diferença está em qual lado do gabinete o cabo sai. */
+.bezel-usb-port {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #0b0e13;
+  background: linear-gradient(180deg, #64748b, #334155);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #0b0e13;
+}
+
+.turzx-physical-bezel.usb-right .bezel-usb-port,
+.turzx-physical-bezel.usb-left .bezel-usb-port {
+  width: 14px;
+  height: 54px;
+  top: 50%;
+  margin-top: -27px;
+  writing-mode: vertical-rl;
+}
+
+.turzx-physical-bezel.usb-top .bezel-usb-port,
+.turzx-physical-bezel.usb-bottom .bezel-usb-port {
+  width: 54px;
+  height: 14px;
+  left: 50%;
+  margin-left: -27px;
+}
+
+.turzx-physical-bezel.usb-right .bezel-usb-port { right: -9px; }
+.turzx-physical-bezel.usb-left .bezel-usb-port { left: -9px; }
+.turzx-physical-bezel.usb-top .bezel-usb-port { top: -9px; }
+.turzx-physical-bezel.usb-bottom .bezel-usb-port { bottom: -9px; }
+
+/* Screen Canvas — prévia 1:1 com o hardware, na orientação escolhida */
 .turzx-screen-canvas {
   position: relative;
-  width: 480px;
-  height: 320px;
+  width: var(--screen-w, 480px);
+  height: var(--screen-h, 320px);
   background: #000;
   border-radius: 6px;
   overflow: hidden;
@@ -1841,7 +1900,8 @@ input[type="range"] {
 
   .turzx-physical-bezel {
     width: 100%;
-    height: 320px;
+    /* altura livre: de pé a moldura precisa de 480 px de tela */
+    height: auto;
   }
 }
 
@@ -1980,6 +2040,135 @@ input[type="range"] {
 .status-warn, .db-msg.warn { color: #f59e0b; }
 .status-error, .db-msg.error { color: #ef4444; }
 .status-idle, .db-msg.loading { color: var(--text-secondary); }
+
+/* ============================================================
+   ORIENTAÇÃO DA TELINHA — de pé (90/270) ou deitada (0/180)
+   ============================================================ */
+.screen-rotation-picker {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.rotation-picker-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rotation-picker-head strong {
+  font-size: 0.88rem;
+}
+
+.rotation-picker-head small {
+  flex: 1 1 260px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.rotation-option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.rotation-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.rotation-option:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+}
+
+.rotation-option.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary), 0 0 20px -8px var(--primary);
+}
+
+/* Miniatura da telinha na posição escolhida, com o conector no lado certo */
+.rotation-shape {
+  position: relative;
+  flex: none;
+  border: 2px solid var(--text-secondary);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.rotation-option.active .rotation-shape {
+  border-color: var(--primary);
+}
+
+.rotation-shape.shape-landscape { width: 42px; height: 28px; }
+.rotation-shape.shape-portrait { width: 28px; height: 42px; }
+
+.rotation-shape-usb {
+  position: absolute;
+  background: var(--text-secondary);
+  border-radius: 2px;
+}
+
+.rotation-option.active .rotation-shape-usb {
+  background: var(--primary);
+}
+
+.rotation-shape.usb-right .rotation-shape-usb,
+.rotation-shape.usb-left .rotation-shape-usb {
+  width: 4px;
+  height: 12px;
+  top: 50%;
+  margin-top: -6px;
+}
+
+.rotation-shape.usb-top .rotation-shape-usb,
+.rotation-shape.usb-bottom .rotation-shape-usb {
+  width: 12px;
+  height: 4px;
+  left: 50%;
+  margin-left: -6px;
+}
+
+.rotation-shape.usb-right .rotation-shape-usb { right: -5px; }
+.rotation-shape.usb-left .rotation-shape-usb { left: -5px; }
+.rotation-shape.usb-top .rotation-shape-usb { top: -5px; }
+.rotation-shape.usb-bottom .rotation-shape-usb { bottom: -5px; }
+
+.rotation-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rotation-option-text strong { font-size: 0.82rem; }
+
+.rotation-option-text small {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+}
+
+.rotation-option-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--primary);
+}
 
 /* ============================================================
    MONTADOR DE HUD DA TELINHA
@@ -3290,4 +3479,335 @@ input[type="range"] {
 .quick-bg-selector-grid {
   max-height: 300px;
   overflow-y: auto;
+}
+
+/* =====================================================================
+   PAINEL CLÁSSICO — a janela do app original da telinha, em português
+   =====================================================================
+   O original é uma janela do Windows: fundo claro, rótulo à esquerda,
+   controle à direita, prévia no meio e a coluna Executar/Parar na ponta.
+   Aqui a mesma estrutura vive dentro do tema do painel, então as cores
+   saem das variáveis — o layout é que é copiado, não a paleta. */
+
+.classico-janela {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.classico-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card-glass, rgba(255, 255, 255, 0.04));
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.classico-titulo small {
+  margin-left: auto;
+  font-weight: 400;
+  opacity: 0.65;
+}
+
+.classico-corpo {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) auto minmax(150px, 190px);
+  gap: 18px;
+  padding: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .classico-corpo {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- coluna dos controles --- */
+
+.classico-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.classico-linha > label:first-child {
+  flex: 0 0 140px;
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+.classico-select,
+.classico-input {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.8rem;
+  min-width: 130px;
+}
+
+.classico-select.largo,
+.classico-input.largo {
+  flex: 1;
+  min-width: 180px;
+}
+
+.classico-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  opacity: 0.9;
+}
+
+.classico-dica {
+  display: block;
+  margin: -4px 0 12px 150px;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  opacity: 0.6;
+}
+
+@media (max-width: 1100px) {
+  .classico-dica {
+    margin-left: 0;
+  }
+}
+
+.classico-brilho {
+  flex: 1;
+  min-width: 200px;
+}
+
+.classico-brilho input[type='range'] {
+  width: 100%;
+}
+
+.classico-brilho-legenda {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  opacity: 0.7;
+}
+
+.classico-cor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+
+.classico-cor input[type='color'] {
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+
+/* Estilo sem cor (transparente/oculta) desliga a paleta, como no original */
+.classico-cor.desligada {
+  opacity: 0.4;
+}
+
+.classico-cor.desligada input {
+  cursor: not-allowed;
+}
+
+.classico-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.classico-btn,
+.classico-btn-grande {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.classico-btn:hover,
+.classico-btn-grande:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.classico-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.classico-btn-grande {
+  padding: 14px 10px;
+  font-weight: 600;
+}
+
+.classico-btn-grande:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.classico-btn-grande.executar:not(:disabled) {
+  border-color: #22c55e;
+  color: #22c55e;
+}
+
+.classico-btn-grande.parar:not(:disabled) {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+/* --- prévia 1:1 da telinha --- */
+
+.classico-previa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Tamanho em px reais (480×320 ou 320×480): o que aparece aqui é o que a
+   telinha mostra. Em tela estreita ela rola em vez de encolher e mentir. */
+.classico-tela {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid #111;
+  border-radius: 6px;
+  background: #000;
+  flex: none;
+}
+
+.classico-tela-fundo,
+.classico-tela-brilho {
+  position: absolute;
+  inset: 0;
+}
+
+.classico-tela-media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.classico-tela-brilho {
+  background: #000;
+  pointer-events: none;
+}
+
+.classico-tela-widgets {
+  position: absolute;
+  inset: 0;
+}
+
+.classico-barra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px;
+  font-size: 0.6rem;
+  font-family: monospace;
+  letter-spacing: 0.5px;
+  background: var(--cor-fundo);
+  color: var(--cor-frente);
+}
+
+.classico-barra.topo {
+  top: 0;
+}
+
+.classico-barra.rodape {
+  bottom: 0;
+}
+
+.classico-widget {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  font-family: 'Consolas', 'Courier New', monospace;
+  text-shadow: 0 0 6px currentColor;
+}
+
+/* "Ativar fundo do texto": tarja atrás da leitura, para o número não sumir
+   sobre um fundo claro — é o mesmo efeito da caixinha do app original. */
+.classico-widget.com-fundo {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  text-shadow: none;
+}
+
+.classico-valor {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.classico-rotulo {
+  font-size: 0.55rem;
+  letter-spacing: 1px;
+  opacity: 0.85;
+}
+
+.classico-nome {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Trilho fino embaixo do valor: a barra de uso do painel original */
+.classico-trilho {
+  display: block;
+  width: 110px;
+  height: 3px;
+  margin-top: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.classico-trilho::before {
+  content: '';
+  display: block;
+  width: var(--preenchido, 0%);
+  height: 100%;
+  background: currentColor;
+}
+
+.classico-status {
+  margin: 0;
+  font-size: 0.75rem;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.classico-status.ok {
+  color: #22c55e;
+}
+
+.classico-status.erro {
+  color: #ef4444;
+}
+
+.classico-status.warn {
+  color: #fbbf24;
 }

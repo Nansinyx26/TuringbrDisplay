@@ -8,7 +8,8 @@ import {
 } from '../src/protocol.js';
 import {
   rgbaToRgb565, rgb565ToRgba, rgb565ToBuffer, bufferToRgb565,
-  rleEncode, rleDecode, encodeRegion, decodeRegion, diffRegions, cropRegion, rgbToRgb565
+  rleEncode, rleDecode, encodeRegion, decodeRegion, diffRegions, cropRegion, rgbToRgb565,
+  rotateFramebuffer
 } from '../src/pixels.js';
 
 test('encode/parse de ida e volta preserva cmd, seq e payload', () => {
@@ -171,4 +172,48 @@ test('cropRegion recorta o retângulo certo', () => {
 test('rgbToRgb565 casa com a conversão via RGBA', () => {
   const rgba = Buffer.from([200, 100, 50, 255]);
   assert.equal(rgbToRgb565(200, 100, 50), rgbaToRgb565(rgba, 1)[0]);
+});
+
+test('rotateFramebuffer 90° troca os lados e leva a primeira linha para a última coluna', () => {
+  // 3x2 numerado:  0 1 2
+  //                3 4 5
+  const src = new Uint16Array([0, 1, 2, 3, 4, 5]);
+  const { data, width, height } = rotateFramebuffer(src, 3, 2, 90);
+
+  assert.equal(width, 2);
+  assert.equal(height, 3);
+  // Girando no sentido horário: a coluna da esquerda vira a linha de cima.
+  assert.deepEqual([...data], [3, 0, 4, 1, 5, 2]);
+});
+
+test('rotateFramebuffer 270° é o inverso de 90°', () => {
+  const src = new Uint16Array([0, 1, 2, 3, 4, 5]);
+  const meio = rotateFramebuffer(src, 3, 2, 90);
+  const volta = rotateFramebuffer(meio.data, meio.width, meio.height, 270);
+
+  assert.equal(volta.width, 3);
+  assert.equal(volta.height, 2);
+  assert.deepEqual([...volta.data], [...src]);
+});
+
+test('rotateFramebuffer 180° mantém o formato e inverte a ordem', () => {
+  const src = new Uint16Array([0, 1, 2, 3, 4, 5]);
+  const { data, width, height } = rotateFramebuffer(src, 3, 2, 180);
+
+  assert.equal(width, 3);
+  assert.equal(height, 2);
+  assert.deepEqual([...data], [5, 4, 3, 2, 1, 0]);
+});
+
+test('telinha de pé: 320x480 girado vira exatamente o painel 480x320', () => {
+  const desenho = new Uint16Array(320 * 480);
+  const { width, height } = rotateFramebuffer(desenho, 320, 480, 270);
+  assert.equal(width, 480);
+  assert.equal(height, 320);
+});
+
+test('rotação de 0° (ou lixo) devolve o quadro intacto, sem cópia', () => {
+  const src = new Uint16Array([1, 2, 3, 4]);
+  assert.equal(rotateFramebuffer(src, 2, 2, 0).data, src);
+  assert.equal(rotateFramebuffer(src, 2, 2, 360).data, src);
 });

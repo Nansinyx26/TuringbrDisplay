@@ -123,13 +123,78 @@ Na aba **Modo Telinha 3.5"**:
   Decorativo). Ligar um bloco o coloca na telinha; arraste para posicionar.
 - **34 sensores** disponíveis por widget (temperaturas, clocks, watts, tensões,
   disco, rede, ping, bomba/água, bateria, uptime, FPS, frametime…).
-- **Prévia 1:1**: a tela do mockup tem exatamente 480×320 px, então o que
-  aparece é o que a telinha mostra.
+- **Prévia 1:1**: a tela do mockup tem exatamente o tamanho da área de desenho
+  ativa, então o que aparece é o que a telinha mostra.
 - **50 combos prontos** de HUD + fundo pareados.
+- **Telinha de pé ou deitada** — veja abaixo.
+
+### Orientação: de pé ou deitada
+
+O painel físico é **sempre 480×320**; girar não muda o hardware. O que muda é a
+caixa em que você monta o HUD e o lado por onde o cabo sai:
+
+| Escolha | Área de desenho | Cabo USB-C |
+|---|---|---|
+| **Deitada · 0°** (padrão) | 480×320 | direita |
+| **De pé · 90°** | **320×480** | baixo |
+| **Deitada · 180°** | 480×320 | esquerda |
+| **De pé · 270°** | **320×480** | cima |
+
+Escolha a que bate com o seu suporte no seletor **"Como a telinha está montada"**
+(topo da aba Modo Telinha). A moldura da prévia acompanha: ela muda de formato e
+desenha o conector no lado certo — é o que distingue 0° de 180°, já que o
+conteúdo aparece em pé nas duas.
+
+Girar **reposiciona os widgets** que ficariam fora da nova caixa (um bloco em
+x=380 não cabe nos 320 px da telinha em pé), e a escolha vai no manifesto:
+
+```json
+"device": { "resolution": "320x480", "rotation": 90, "orientation": "portrait",
+            "panel": { "resolution": "480x320" } }
+```
+
+Quem gira os pixels é o **agente**, não o firmware: o HUD é composto em 320×480
+e girado 270° antes de virar bytes na serial, de modo que o painel recebe sempre
+seus 480×320 nativos e as regiões sujas do `FRAME_DELTA` continuam batendo com
+as coordenadas dele. O conteúdo gira ao **contrário** da telinha — telinha a 90°
+pede quadro a 270°, senão o HUD chega deitado.
 
 Os números de temperatura/uso são **simulados no navegador** — nenhuma API web
 lê sensores de hardware. O manifesto declara os campos, e o agente host
 (`agent/`) é quem os preenche com os valores reais no dispositivo.
+
+## Painel Clássico
+
+A aba **Painel Clássico** é a janela do app original da telinha (`35inchENG`)
+copiada em português, com os mesmos controles e na mesma ordem:
+
+| Original | Aqui | Onde grava |
+|---|---|---|
+| Screen Flip | Rotação da tela | `hud.rotation` — a mesma do Modo Telinha |
+| Enable Text Background | Ativar fundo do texto | `classico.fundoDeTexto` |
+| Theme | Tema | aplica um combo HUD + fundo |
+| userDefine1…4 | Nome da CPU/GPU/RAM/Disco | `classico.nomes` |
+| Brightness (Max→Min) | Brilho | `classico.brilho` (0–100) |
+| Front/BackStatuBarStyle | Barras de status | `classico.barraFrente` / `barraFundo` |
+| Run / Stop | Executar / Parar | abre a porta e transmite a cada alteração |
+
+O layout clássico (três painéis CPU/GPU/RAM, taxas de rede, clima e relógio) é
+montado como **widgets normais** em [temaClassico.js](src/services/temaClassico.js),
+então sai no mesmo manifesto das outras abas e o agente desenha sem saber que
+existe um "modo clássico". As posições vêm do tamanho da tela: o original só
+existe em pé (320×480), aqui o mesmo layout também cabe deitado (480×320).
+
+Duas diferenças deliberadas em relação ao original:
+
+- **Clima** é um texto que você digita, não uma chamada de API. O app original
+  consulta o QWeather com a cidade travada no `AppConfig.data` — é por isso que
+  ele mostra Hong Kong mesmo rodando aqui.
+- **Nomes das peças** são digitados. Lá eles vêm do leitor de sensores
+  (`CPU [#0]: AMD Ryzen 7 5700X` → "Ryzen 7 5700X"); aqui quem lê o hardware é o
+  agente, e o navegador não tem acesso a sensor nenhum.
+
+O brilho escolhido aqui viaja no manifesto (`device.brightness`) e o agente o
+usa em `SET_BRIGHTNESS` quando a flag `--brightness` não é informada.
 
 ## Agente do PC (`agent/`)
 
@@ -153,6 +218,7 @@ node src/index.js --simulate --theme tema.json --frames 40 --out telinha.png
 | `--theme <arq>` | manifesto `.json` exportado pelo painel (Exportar pacote) |
 | `--port` / `--baud` | porta serial e velocidade (padrão 115200) |
 | `--fps` / `--brightness` | quadros por segundo e brilho |
+| `--rotate <graus>` | 0/90/180/270 — sobrepõe a orientação salva no manifesto |
 | `--out <png>` | grava o que a telinha está mostrando (modo simulado) |
 | `--frames <n>` | para depois de N quadros — é o que a CI usa |
 
@@ -185,7 +251,8 @@ Formato do manifesto:
 {
   "format": "turzx-screen-theme",
   "version": "1.0",
-  "device": { "resolution": "480x320", "orientation": "landscape", "bus": "USB-C" },
+  "device": { "resolution": "480x320", "rotation": 0, "orientation": "landscape",
+              "panel": { "resolution": "480x320" }, "bus": "USB-C" },
   "background": { "id": "cyber-city", "file": "cyber-city.gif", "fit": "cover", "opacity": 0.85 },
   "hud": { "style": "cyber", "accent": "#00f0ff", "widgets": { "cpu": true, "gpu": true } },
   "telemetry": { "source": "host-agent", "pollMs": 1000, "fields": ["clock", "network", "cpu"] }

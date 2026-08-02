@@ -17,6 +17,7 @@ import { PublishPage } from './pages/PublishPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { useAuth } from './context/AuthContext';
 import { useHashRoute } from './hooks/useHashRoute';
+import { useGoogleOneTap } from './hooks/useGoogleOneTap';
 
 import { ThemeStorage } from './services/ThemeStorage';
 import { DEFAULT_PREFERENCES, PRESET_VIDEOS_DATABASE, PRESET_THEMES_DATABASE } from './services/UserPreferences';
@@ -37,7 +38,15 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
 
   // Comunidade: modal de login, tema aberto e roteamento por hash.
-  const { comunidadeDisponivel, usuario } = useAuth();
+  const { comunidadeDisponivel, usuario, carregando: carregandoSessao, entrarComGoogle } = useAuth();
+
+  // One Tap: quem já entrou uma vez neste navegador é reconhecido e logado sem
+  // abrir modal. Só dispara depois que a tentativa de restaurar a sessão
+  // terminou — senão apareceria por um instante para quem já está logado.
+  useGoogleOneTap({
+    ativo: comunidadeDisponivel && !carregandoSessao && !usuario,
+    aoEntrar: (credential) => entrarComGoogle(credential).catch(() => {})
+  });
   const { rota, navegar, limpar: limparRota } = useHashRoute();
   const [loginAberto, setLoginAberto] = useState(false);
   const [temaAberto, setTemaAberto] = useState(null);

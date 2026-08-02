@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { ApiClient, Sessao } from '../services/ApiClient';
 import { AuthApi } from '../services/api/auth';
+import { desarmarAutoLogin } from '../services/googleIdentity';
 
 const AuthContext = createContext(null);
 
@@ -62,6 +63,9 @@ export function AuthProvider({ children }) {
 
       async sair() {
         await AuthApi.sair();
+        // Sem desarmar o auto_select, o One Tap reautentica no instante
+        // seguinte e "sair" não sai.
+        desarmarAutoLogin();
         setUsuario(null);
       },
 

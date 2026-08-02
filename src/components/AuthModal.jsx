@@ -4,37 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { AuthApi } from '../services/api/auth';
 
 import { ApiClient } from '../services/ApiClient';
-
-const SCRIPT_GOOGLE = 'https://accounts.google.com/gsi/client';
-
-// O client ID vem da API (/publico), com o .env do painel como reserva. Ter uma
-// fonte só evita o caso chato de os dois lados divergirem e o login parar sem
-// mensagem de erro.
-let CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
-
-// Carrega o Google Identity Services SOB DEMANDA — só quando o modal abre.
-// Incluir no index.html faria toda visita ao painel baixar script de terceiro.
-function carregarGoogle() {
-  if (!CLIENT_ID) return Promise.reject(new Error('sem client id'));
-  if (window.google?.accounts?.id) return Promise.resolve(window.google);
-
-  return new Promise((resolve, reject) => {
-    const existente = document.querySelector(`script[src="${SCRIPT_GOOGLE}"]`);
-    if (existente) {
-      existente.addEventListener('load', () => resolve(window.google));
-      existente.addEventListener('error', reject);
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = SCRIPT_GOOGLE;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => resolve(window.google);
-    script.onerror = () => reject(new Error('Não foi possível carregar o login do Google.'));
-    document.head.appendChild(script);
-  });
-}
+import { configurarGoogle, renderizarBotao } from '../services/googleIdentity';
 
 export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
   const { entrar, registrar, entrarComGoogle, erro, limparErro } = useAuth();
@@ -43,7 +13,7 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
   const [form, setForm] = useState({ nome: '', email: '', senha: '', aceiteTermos: false });
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState(null);
-  const [googleIndisponivel, setGoogleIndisponivel] = useState(!CLIENT_ID);
+  const [googleIndisponivel, setGoogleIndisponivel] = useState(false);
   const [somenteGoogle, setSomenteGoogle] = useState(false);
 
   const areaDoGoogle = useRef(null);
@@ -55,25 +25,20 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
 
     let cancelado = false;
 
-    // A API manda o modo e o client ID; se ela não responder, o painel segue
-    // com o .env local e mostra as duas opções.
-    const preparar = ApiClient.get('/publico')
+    // A API diz qual modo está ativo; se ela não responder, o painel mostra as
+    // duas opções e deixa a própria API recusar o que não vale.
+    ApiClient.get('/publico')
       .then((cfg) => {
-        if (cancelado) return;
-        if (cfg?.googleClientId) CLIENT_ID = cfg.googleClientId;
-        if (cfg?.authSomenteGoogle) {
-          setSomenteGoogle(true);
-          setModo('entrar');
-        }
+        if (cancelado || !cfg?.authSomenteGoogle) return;
+        setSomenteGoogle(true);
+        setModo('entrar');
       })
-      .catch(() => {});
-
-    preparar.then(() => cancelado || carregarGoogle()
-      .then((google) => {
-        if (cancelado || !areaDoGoogle.current) return;
-        google.accounts.id.initialize({
-          client_id: CLIENT_ID,
-          callback: async ({ credential }) => {
+      .catch(() => {})
+      // A configuração do Google mora em services/googleIdentity.js, comum ao
+      // modal e ao One Tap — dois `initialize` concorrentes se anulariam.
+      .then(() =>
+        configurarGoogle({
+          aoEntrar: async (credential) => {
             setEnviando(true);
             try {
               await entrarComGoogle(credential);
@@ -84,16 +49,10 @@ export const AuthModal = ({ aberto, aoFechar, modoInicial = 'entrar' }) => {
               setEnviando(false);
             }
           }
-        });
-        google.accounts.id.renderButton(areaDoGoogle.current, {
-          theme: 'filled_black',
-          size: 'large',
-          text: 'continue_with',
-          locale: 'pt-BR',
-          width: 300
-        });
-      })
-      .catch(() => !cancelado && setGoogleIndisponivel(true)));
+        })
+      )
+      .then(() => !cancelado && renderizarBotao(areaDoGoogle.current))
+      .catch(() => !cancelado && setGoogleIndisponivel(true));
 
     return () => {
       cancelado = true;

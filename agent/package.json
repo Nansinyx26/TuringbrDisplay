@@ -4,7 +4,7 @@
   "description": "Agente local: sensores + render + serial para a telinha IPS USB",
   "main": "index.js",
   "scripts": {
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test",
     "sim": "node src/index.js --simulate",
     "start": "node src/index.js"
   },

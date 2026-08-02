@@ -27,7 +27,10 @@ services:
       - key: SERVERLESS
         value: 'false'
       - key: WEB_ORIGINS
-        value: https://nansinyx26.github.io
+        # Toda origem que abre o painel precisa estar aqui: o CORS recusa quem
+        # não está na lista, e o navegador mostra isso como "No
+        # 'Access-Control-Allow-Origin' header". Sem barra no fim.
+        value: https://turingbr-display.vercel.app,https://nansinyx26.github.io
       - key: AUTH_REFRESH_TRANSPORT
         # GitHub Pages e Render são origens diferentes: o refresh vai por cookie
         # SameSite=None. Se o Safari começar a descartar, troque para "body".

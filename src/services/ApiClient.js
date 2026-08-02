@@ -9,8 +9,33 @@
 // Este módulo desembrulha `dados` e transforma `erro` numa exceção com
 // `codigo` legível — quem chama nunca precisa olhar status HTTP cru.
 
-const RAW_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 const TIMEOUT_MS = 8000;
+
+// Toda rota da API vive sob este prefixo (server/src/app.js: PREFIXO_API).
+const PREFIXO_API = '/api/v1';
+
+// VITE_API_URL só com o host — `https://minha-api.onrender.com` — é o erro de
+// configuração mais fácil de cometer no painel do Vercel/Render, e o sintoma é
+// enganoso: as chamadas viram /auth/refresh e /feed, a API responde 404 e o
+// navegador reporta como falha de CORS. Completar o prefixo aqui evita o
+// deploy quebrado; o aviso existe para a variável ser corrigida na origem.
+function comPrefixo(base) {
+  if (!base) return '';
+  try {
+    const url = new URL(base);
+    if (url.pathname !== '/' && url.pathname !== '') return base;
+  } catch {
+    // Não é URL absoluta (caminho relativo, proxy): respeita o que veio.
+    return base;
+  }
+  console.warn(
+    `[ApiClient] VITE_API_URL não tem caminho — usando ${base}${PREFIXO_API}. `
+    + `Ajuste a variável para "${base}${PREFIXO_API}" no painel do deploy.`
+  );
+  return `${base}${PREFIXO_API}`;
+}
+
+const RAW_BASE = comPrefixo((import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, ''));
 
 // Rede de segurança para o deploy: o .env local aponta para
 // http://localhost:3000, e um `npm run deploy` feito da máquina de dev

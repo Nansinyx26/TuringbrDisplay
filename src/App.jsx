@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
+import { Sidebar } from './components/Sidebar';
 import { StaticArtBackground } from './components/StaticArtBackground';
 import { VideoSelector } from './components/VideoSelector';
 import { UploadPanel } from './components/UploadPanel';
@@ -38,7 +39,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
 
   // Comunidade: modal de login, tema aberto e roteamento por hash.
-  const { comunidadeDisponivel, usuario, carregando: carregandoSessao, entrarComGoogle } = useAuth();
+  const { comunidadeDisponivel, usuario, carregando: carregandoSessao, entrarComGoogle, sair } = useAuth();
 
   // One Tap: quem já entrou uma vez neste navegador é reconhecido e logado sem
   // abrir modal. Só dispara depois que a tentativa de restaurar a sessão
@@ -327,26 +328,45 @@ export default function App() {
     alert('Tema importado com sucesso!');
   };
 
+  // Sair estando em uma aba só de logado (perfil, publicar) deixaria a tela
+  // vazia: volta para o painel antes de derrubar a sessão.
+  const handleSair = async () => {
+    if (['perfil', 'publicar'].includes(activeTab)) setActiveTab('dashboard');
+    limparRota();
+    await sair();
+  };
+
+  // Logado: navegação vira barra lateral esquerda. Deslogado: barra de topo.
+  const usarSidebar = Boolean(usuario);
+
+  const propsDeNavegacao = {
+    activeTab,
+    setActiveTab,
+    accessibility: config.accessibility,
+    onToggleReducedMotion: handleToggleReducedMotion,
+    currentTheme: config.theme,
+    onToggleTheme: handleQuickThemeToggle,
+    lang,
+    onToggleLang: handleToggleLang,
+    comunidadeDisponivel
+  };
+
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${usarSidebar ? 'com-sidebar' : ''}`}>
       {/* 1. Arte preta fixa do painel (z-index: -999).
              O GIF/vídeo escolhido é tema da TELINHA, não do site. */}
       <StaticArtBackground />
 
-      {/* 2. Top Navigation Bar (z-index: 100) */}
-      <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        accessibility={config.accessibility}
-        onToggleReducedMotion={handleToggleReducedMotion}
-        currentTheme={config.theme}
-        onToggleTheme={handleQuickThemeToggle}
-        lang={lang}
-        onToggleLang={handleToggleLang}
-        comunidadeDisponivel={comunidadeDisponivel}
-        usuario={usuario}
-        onAbrirLogin={() => setLoginAberto(true)}
-      />
+      {/* 2. Navegação (z-index: 100) — lateral quando há sessão, topo quando não */}
+      {usarSidebar ? (
+        <Sidebar {...propsDeNavegacao} usuario={usuario} onSair={handleSair} />
+      ) : (
+        <Navbar
+          {...propsDeNavegacao}
+          usuario={usuario}
+          onAbrirLogin={() => setLoginAberto(true)}
+        />
+      )}
 
       {/* Entrar leva direto para o perfil: sem isso a tela não muda visivelmente
           e dá a impressão de que o login não funcionou. */}

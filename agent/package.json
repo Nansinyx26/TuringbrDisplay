@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test",
     "sim": "node src/index.js --simulate",
+    "detect": "node src/detect.js",
     "start": "node src/index.js"
   },
   "keywords": [],

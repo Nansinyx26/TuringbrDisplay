@@ -35,6 +35,8 @@ const { ThemeSelector } = await load('/src/components/ThemeSelector.jsx');
 const { TurzxLink } = await load('/src/services/TurzxLink.js');
 const { HudShowcasePage, HUD_ART_CATALOG, ART_GIF_MAP } = await load('/src/components/HudShowcasePage.jsx');
 const { AuthProvider } = await load('/src/context/AuthContext.jsx');
+const { Sidebar } = await load('/src/components/Sidebar.jsx');
+const { Navbar } = await load('/src/components/Navbar.jsx');
 
 // O painel inteiro roda dentro do AuthProvider (main.jsx). Componentes que
 // usam useAuth precisam do mesmo embrulho aqui — renderizar sem ele quebra de
@@ -93,6 +95,42 @@ check('Arts & HUDs', () => renderToString(React.createElement(HudShowcasePage, {
   currentHudStyle: 'cyber', currentArtId: null,
   onChangeHudStyle: noop, onApplyHudArt: noop, onApplyVideo: noop, onNavigateToTurzxMode: noop
 })));
+
+console.log('\n[1b] Navegação: barra de topo (visitante) e lateral (logado)');
+const propsDeNavegacao = {
+  activeTab: 'dashboard', setActiveTab: noop,
+  accessibility: DEFAULT_PREFERENCES.accessibility, onToggleReducedMotion: noop,
+  currentTheme: 'dark', onToggleTheme: noop,
+  lang: 'pt', onToggleLang: noop,
+  comunidadeDisponivel: true
+};
+
+check('Navbar (sem sessão)', () => renderToString(React.createElement(Navbar, {
+  ...propsDeNavegacao, usuario: null, onAbrirLogin: noop
+})));
+
+// Com sessão a navegação é a lateral. Sem avatar é o caso comum de quem entrou
+// por e-mail: o cartão da conta cai no ícone e não pode quebrar.
+const usuarioFake = { nome: 'Nan Oliver', handle: 'nan', email: 'nan@exemplo.com', avatarUrl: null };
+
+check('Sidebar (logado)', () => renderToString(React.createElement(Sidebar, {
+  ...propsDeNavegacao, usuario: usuarioFake, onSair: noop
+})));
+
+check('Sidebar com avatar', () => renderToString(React.createElement(Sidebar, {
+  ...propsDeNavegacao, usuario: { ...usuarioFake, avatarUrl: 'https://exemplo.com/a.png' }, onSair: noop
+})));
+
+// Offline (sem VITE_API_URL) as abas de comunidade ficam desabilitadas, e a
+// aba "Meu Perfil" continua existindo porque a sessão existe.
+check('Sidebar offline', () => {
+  const html = renderToString(React.createElement(Sidebar, {
+    ...propsDeNavegacao, comunidadeDisponivel: false, usuario: usuarioFake, onSair: noop
+  }));
+  if (!html.includes('disabled')) throw new Error('abas de comunidade deveriam estar desabilitadas');
+  if (!html.includes('Meu Perfil')) throw new Error('perfil sumiu da lateral');
+  return html;
+});
 
 console.log('\n[2] Regressão: config antiga no localStorage (sem `hud`/`accessibility`)');
 store.set('video_theme_dashboard_config', JSON.stringify({

@@ -1,12 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
-  Film, Sliders, Palette, Zap, CheckCircle2, Moon, Sun, Activity, Upload, Monitor, Globe,
-  HelpCircle, Layers, Download, ChevronLeft, ChevronRight, Menu, X,
-  Cloud, CloudOff, CloudCheck, AlertCircle, Users, Send, UserCircle, LayoutPanelLeft
+  Film, Zap, Moon, Sun, Globe, Download, ChevronLeft, ChevronRight, Menu, X, UserCircle
 } from 'lucide-react';
 import { translations } from '../services/i18n';
-import { CloudSync } from '../services/CloudSync';
+import { construirListaDeAbas, classeDaAba } from './navItems';
+import { SyncBadge } from './SyncBadge';
+import { useSyncStatus } from '../hooks/useSyncStatus';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
+// Barra de topo do modo visitante (sem sessão). Quem está logado navega pela
+// <Sidebar>, que cabe as 11 abas sem espremer nada.
 export const Navbar = ({
   activeTab,
   setActiveTab,
@@ -20,92 +23,20 @@ export const Navbar = ({
   usuario = null,
   onAbrirLogin
 }) => {
-  const [sync, setSync] = useState(() => CloudSync.estadoAtual());
-  const [installPrompt, setInstallPrompt] = useState(null);
-  const [isInstalled, setIsInstalled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-
   const navTabsRef = useRef(null);
+
+  const sync = useSyncStatus();
+  const { isInstalled, instalar } = usePwaInstall();
   const t = translations[lang] || translations.pt;
 
-  useEffect(() => {
-    const handleDbSynced = (e) => setSync(e.detail);
-    window.addEventListener('db-synced', handleDbSynced);
-    return () => window.removeEventListener('db-synced', handleDbSynced);
-  }, []);
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (e) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      setInstallPrompt(null);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-
-    if (window.matchMedia('(display-mode: standalone)').matches) {
-      setIsInstalled(true);
-    }
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (!installPrompt) {
-      alert('Para instalar no PC:\n\nNo Chrome ou Edge, clique no ícone de computador/instalação no canto direito da barra de endereço URL!');
-      return;
-    }
-    installPrompt.prompt();
-    const { outcome } = await installPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
-      setInstallPrompt(null);
-    }
-  };
+  const tabsList = construirListaDeAbas({ t, comunidadeDisponivel, logado: Boolean(usuario) });
 
   const handleScrollTabs = (direction) => {
     if (navTabsRef.current) {
       navTabsRef.current.scrollBy({ left: direction === 'left' ? -180 : 180, behavior: 'smooth' });
     }
   };
-
-  // Sem API configurada, as abas de comunidade aparecem desabilitadas com o
-  // motivo no title — o painel não pode quebrar por causa disso.
-  const tabsList = [
-    { id: 'dashboard', label: t.navDashboard, icon: Activity },
-    { id: 'turzxMode', label: t.navTurzxMode, icon: Monitor },
-    { id: 'classico', label: t.navClassico, icon: LayoutPanelLeft },
-    { id: 'gallery', label: t.navGallery, icon: Film },
-    { id: 'upload', label: t.navUpload, icon: Upload },
-    { id: 'videoControls', label: t.navControls, icon: Sliders },
-    { id: 'themeStudio', label: t.navStudio, icon: Palette },
-    {
-      id: 'comunidade',
-      label: 'Comunidade',
-      icon: Users,
-      isCommunity: true,
-      disabled: !comunidadeDisponivel,
-      motivo: 'Configure VITE_API_URL para ver a comunidade.'
-    },
-    {
-      id: 'publicar',
-      label: 'Publicar',
-      icon: Send,
-      isCommunity: true,
-      disabled: !comunidadeDisponivel,
-      motivo: 'Configure VITE_API_URL para publicar temas.'
-    },
-    { id: 'guide', label: 'Guia de Conexão', icon: HelpCircle, isGuide: true },
-    { id: 'hudShowcase', label: 'Arte & HUDs', icon: Layers, isArt: true }
-  ];
 
   const handleSelectTabFromMenu = (tabId) => {
     setActiveTab(tabId);
@@ -140,16 +71,10 @@ export const Navbar = ({
         <nav className="nav-tabs" ref={navTabsRef}>
           {tabsList.map((tab) => {
             const IconComponent = tab.icon;
-            const isTabActive = activeTab === tab.id;
-            let extraClass = '';
-            if (tab.isGuide) extraClass = 'guide-tab';
-            if (tab.isArt) extraClass = 'art-tab';
-            if (tab.isCommunity) extraClass = 'community-tab';
-
             return (
               <button
                 key={tab.id}
-                className={`nav-tab-btn ${extraClass} ${isTabActive ? 'active' : ''}`}
+                className={`nav-tab-btn ${classeDaAba(tab)} ${activeTab === tab.id ? 'active' : ''}`}
                 onClick={() => setActiveTab(tab.id)}
                 disabled={tab.disabled}
                 title={tab.disabled ? tab.motivo : tab.label}
@@ -195,6 +120,8 @@ export const Navbar = ({
                     key={tab.id}
                     className={`dropdown-tab-item ${activeTab === tab.id ? 'active' : ''}`}
                     onClick={() => handleSelectTabFromMenu(tab.id)}
+                    disabled={tab.disabled}
+                    title={tab.disabled ? tab.motivo : tab.label}
                   >
                     <IconComp size={16} />
                     <span>{tab.label}</span>
@@ -207,34 +134,19 @@ export const Navbar = ({
       </div>
 
       <div className="navbar-actions">
-        {/* Conta da comunidade — some por completo no modo offline */}
-        {comunidadeDisponivel && (
-          usuario ? (
-            <button
-              className="conta-btn"
-              onClick={() => setActiveTab('perfil')}
-              title={`Entrou como @${usuario.handle}`}
-            >
-              {usuario.avatarUrl ? (
-                <img src={usuario.avatarUrl} alt="" className="conta-avatar" />
-              ) : (
-                <UserCircle size={16} />
-              )}
-              <span>@{usuario.handle}</span>
-            </button>
-          ) : (
-            <button className="conta-btn entrar" onClick={onAbrirLogin} title="Entrar na comunidade">
-              <UserCircle size={16} />
-              <span>Entrar</span>
-            </button>
-          )
+        {/* Entrar na comunidade — some por completo no modo offline */}
+        {comunidadeDisponivel && !usuario && (
+          <button className="conta-btn entrar" onClick={onAbrirLogin} title="Entrar na comunidade">
+            <UserCircle size={16} />
+            <span>Entrar</span>
+          </button>
         )}
 
         {/* Botão Instalar App no PC (PWA) */}
         {!isInstalled && (
           <button
             className="pwa-install-btn"
-            onClick={handleInstallClick}
+            onClick={instalar}
             title="Instalar AuraVision como App de Desktop no PC"
           >
             <Download size={15} />
@@ -253,29 +165,7 @@ export const Navbar = ({
         </button>
 
         {/* Estado real da sincronização com o MongoDB (via API do .env) */}
-        <div
-          className={`sync-status-badge sync-${sync.status}`}
-          title={`${sync.mensagem}${sync.timestamp ? ` · ${new Date(sync.timestamp).toLocaleTimeString('pt-BR')}` : ''}`}
-        >
-          {sync.status === 'ok' ? (
-            <CloudCheck size={14} className="sync-icon" />
-          ) : sync.status === 'offline' ? (
-            <CloudOff size={14} className="sync-icon" />
-          ) : sync.status === 'erro' ? (
-            <AlertCircle size={14} className="sync-icon" />
-          ) : sync.status === 'aguardando' ? (
-            <Cloud size={14} className="sync-icon" />
-          ) : (
-            <CheckCircle2 size={14} className="sync-icon" />
-          )}
-          <span>
-            {sync.status === 'ok' ? t.synced
-              : sync.status === 'offline' ? 'Offline'
-                : sync.status === 'erro' ? 'Erro'
-                  : sync.status === 'aguardando' ? 'Nuvem…'
-                    : t.saved}
-          </span>
-        </div>
+        <SyncBadge sync={sync} t={t} />
 
         {/* Accessibility Reduced Motion Toggle */}
         <button

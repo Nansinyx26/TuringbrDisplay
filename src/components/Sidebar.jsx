@@ -36,7 +36,8 @@ export const Sidebar = ({
   onToggleLang,
   comunidadeDisponivel = false,
   usuario,
-  onSair
+  onSair,
+  onAbrirLogin
 }) => {
   const [colapsada, setColapsada] = useState(lerColapso);
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
@@ -87,6 +88,16 @@ export const Sidebar = ({
           <div className="logo-icon-wrapper"><Film size={18} /></div>
           <h2>AuraVision</h2>
         </div>
+        {comunidadeDisponivel && !usuario && (
+          <button
+            className="sidebar-mobile-login-btn"
+            onClick={onAbrirLogin}
+            title="Entrar na comunidade"
+          >
+            <UserCircle size={16} />
+            <span>Entrar</span>
+          </button>
+        )}
         <button
           className="theme-quick-toggle"
           onClick={onToggleTheme}
@@ -135,24 +146,40 @@ export const Sidebar = ({
           </button>
         </div>
 
-        {/* Cartão da conta: atalho direto para o perfil */}
-        <button
-          className={`sidebar-user ${activeTab === 'perfil' ? 'active' : ''}`}
-          onClick={() => irPara('perfil')}
-          title={`Entrou como @${usuario?.handle}`}
-        >
-          {usuario?.avatarUrl ? (
-            <img src={usuario.avatarUrl} alt="" className="sidebar-user-avatar" />
-          ) : (
+        {/* Cartão da conta: atalho para perfil (logado) ou botão para Entrar (visitante) */}
+        {comunidadeDisponivel && !usuario ? (
+          <button
+            className="sidebar-user deslogado"
+            onClick={onAbrirLogin}
+            title="Entrar na comunidade"
+          >
             <span className="sidebar-user-avatar vazio">
               <UserCircle size={20} />
             </span>
-          )}
-          <span className="sidebar-user-info">
-            <strong>{nomeExibido}</strong>
-            <span>@{usuario?.handle}</span>
-          </span>
-        </button>
+            <span className="sidebar-user-info">
+              <strong>Entrar</strong>
+              <span>Comunidade & Temas</span>
+            </span>
+          </button>
+        ) : usuario ? (
+          <button
+            className={`sidebar-user ${activeTab === 'perfil' ? 'active' : ''}`}
+            onClick={() => irPara('perfil')}
+            title={`Entrou como @${usuario?.handle}`}
+          >
+            {usuario?.avatarUrl ? (
+              <img src={usuario.avatarUrl} alt="" className="sidebar-user-avatar" />
+            ) : (
+              <span className="sidebar-user-avatar vazio">
+                <UserCircle size={20} />
+              </span>
+            )}
+            <span className="sidebar-user-info">
+              <strong>{nomeExibido}</strong>
+              <span>@{usuario?.handle}</span>
+            </span>
+          </button>
+        ) : null}
 
         <nav className="sidebar-nav">
           {grupos.map((grupo) => (
@@ -220,10 +247,12 @@ export const Sidebar = ({
             )}
           </div>
 
-          <button className="sidebar-logout" onClick={onSair} title="Sair da conta">
-            <LogOut size={16} />
-            <span>Sair</span>
-          </button>
+          {usuario && (
+            <button className="sidebar-logout" onClick={onSair} title="Sair da conta">
+              <LogOut size={16} />
+              <span>Sair</span>
+            </button>
+          )}
         </div>
       </aside>
     </>

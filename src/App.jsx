@@ -336,8 +336,9 @@ export default function App() {
     await sair();
   };
 
-  // Logado: navegação vira barra lateral esquerda. Deslogado: barra de topo.
-  const usarSidebar = Boolean(usuario);
+  // Navegação por barra lateral esquerda (Sidebar) para todo mundo:
+  // evita poluição e rolagem na horizontal quando fora da conta.
+  const usarSidebar = true;
 
   const propsDeNavegacao = {
     activeTab,
@@ -348,7 +349,8 @@ export default function App() {
     onToggleTheme: handleQuickThemeToggle,
     lang,
     onToggleLang: handleToggleLang,
-    comunidadeDisponivel
+    comunidadeDisponivel,
+    onAbrirLogin: () => setLoginAberto(true)
   };
 
   return (
@@ -357,16 +359,12 @@ export default function App() {
              O GIF/vídeo escolhido é tema da TELINHA, não do site. */}
       <StaticArtBackground />
 
-      {/* 2. Navegação (z-index: 100) — lateral quando há sessão, topo quando não */}
-      {usarSidebar ? (
-        <Sidebar {...propsDeNavegacao} usuario={usuario} onSair={handleSair} />
-      ) : (
-        <Navbar
-          {...propsDeNavegacao}
-          usuario={usuario}
-          onAbrirLogin={() => setLoginAberto(true)}
-        />
-      )}
+      {/* 2. Navegação (z-index: 100) — barra lateral para todos os modos */}
+      <Sidebar
+        {...propsDeNavegacao}
+        usuario={usuario}
+        onSair={handleSair}
+      />
 
       {/* Entrar leva direto para o perfil: sem isso a tela não muda visivelmente
           e dá a impressão de que o login não funcionou. */}

@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import { StaticArtBackground } from './components/StaticArtBackground';
 import { VideoSelector } from './components/VideoSelector';
 import { UploadPanel } from './components/UploadPanel';
 import { VideoControlsPanel } from './components/VideoControlsPanel';
-import { ThemeSelector } from './components/ThemeSelector';
 import { ThemePreview } from './components/ThemePreview';
 import { TurzxDisplayMode } from './components/TurzxDisplayMode';
 import { PainelClassico } from './components/PainelClassico';
@@ -21,7 +19,7 @@ import { useHashRoute } from './hooks/useHashRoute';
 import { useGoogleOneTap } from './hooks/useGoogleOneTap';
 
 import { ThemeStorage } from './services/ThemeStorage';
-import { DEFAULT_PREFERENCES, PRESET_VIDEOS_DATABASE, PRESET_THEMES_DATABASE } from './services/UserPreferences';
+import { DEFAULT_PREFERENCES, PRESET_VIDEOS_DATABASE } from './services/UserPreferences';
 import { TurzxLink } from './services/TurzxLink';
 import { themeManager } from './themes/themeManager';
 import { videoManager } from './themes/videoManager';
@@ -84,7 +82,7 @@ export default function App() {
 
   // Aplica um tema da comunidade sobre a config atual do painel.
   const aplicarTemaDaComunidade = (configImportada) => {
-    themeManager.resetVariables();
+    themeManager.limparVariaveisInline();
     setConfig(ThemeStorage.mergeWithDefaults(configImportada, DEFAULT_PREFERENCES));
     setTemaAberto(null);
     limparRota();
@@ -92,8 +90,11 @@ export default function App() {
   };
 
   useEffect(() => {
+    // Uma config salva por versão antiga pode trazer tema 'neon'/'matrix' e
+    // variáveis inline no <html>. normalizarTema traduz o id, e a limpeza tira
+    // as inline — sem ela o preset antigo venceria o CSS por especificidade.
+    themeManager.limparVariaveisInline();
     themeManager.setTheme(config.theme);
-    themeManager.setCustomVariables(config.customColors);
     ThemeStorage.saveConfig(config);
   }, [config]);
 
@@ -240,31 +241,6 @@ export default function App() {
     });
   };
 
-  const handleSelectThemePreset = (presetObj) => {
-    themeManager.applyThemePreset(presetObj);
-    const matchedVideo = videos.find(v => v.id === presetObj.suggestedVideo) || config.video;
-
-    setConfig(prev => ({
-      ...prev,
-      theme: presetObj.id,
-      customColors: {
-        primary: presetObj.primary,
-        secondary: presetObj.secondary,
-        background: presetObj.bg,
-        surface: presetObj.surface,
-        card: presetObj.card,
-        text: presetObj.text,
-        border: presetObj.border,
-        radius: presetObj.radius || '18px'
-      },
-      video: matchedVideo ? { ...prev.video, ...matchedVideo } : prev.video,
-      history: [
-        { theme: presetObj.name, videoTitle: matchedVideo?.title || prev.video.title, timestamp: Date.now() },
-        ...prev.history.slice(0, 9)
-      ]
-    }));
-  };
-
   const handleToggleReducedMotion = () => {
     setConfig(prev => ({
       ...prev,
@@ -275,35 +251,13 @@ export default function App() {
     }));
   };
 
+  // Black <-> Claro. É a única troca de tema que o site oferece.
   const handleQuickThemeToggle = () => {
-    const nextPreset = config.theme === 'light'
-      ? PRESET_THEMES_DATABASE.find(t => t.id === 'dark')
-      : PRESET_THEMES_DATABASE.find(t => t.id === 'light');
-    if (nextPreset) {
-      handleSelectThemePreset(nextPreset);
-    }
+    setConfig(prev => ({ ...prev, theme: themeManager.proximoTema(prev.theme) }));
   };
 
   const handleToggleLang = () => {
     setLang(prev => (prev === 'pt' ? 'en' : 'pt'));
-  };
-
-  const handleCustomColorChange = (key, hexValue) => {
-    setConfig(prev => ({
-      ...prev,
-      customColors: {
-        ...prev.customColors,
-        [key]: hexValue
-      }
-    }));
-  };
-
-  const handleResetCustomColors = () => {
-    themeManager.resetVariables();
-    setConfig(prev => ({
-      ...prev,
-      customColors: { ...DEFAULT_PREFERENCES.customColors }
-    }));
   };
 
   const handleResetVideoSettings = () => {
@@ -315,14 +269,14 @@ export default function App() {
 
   const handleRestoreAllDefaults = () => {
     if (window.confirm('Deseja restaurar todas as configurações e banco de temas ao padrão original?')) {
-      themeManager.resetVariables();
+      themeManager.limparVariaveisInline();
       setConfig(DEFAULT_PREFERENCES);
     }
   };
 
   const handleImportThemeConfig = (importedConfig) => {
     if (!importedConfig) return;
-    themeManager.resetVariables();
+    themeManager.limparVariaveisInline();
     // Arquivo externo pode vir de outra versão: reconcilia com os padrões.
     setConfig(ThemeStorage.mergeWithDefaults(importedConfig, DEFAULT_PREFERENCES));
     alert('Tema importado com sucesso!');
@@ -438,14 +392,6 @@ export default function App() {
                   <span className="metric-status text-success">LocalStorage + IndexedDB</span>
                 </div>
               </div>
-            </div>
-
-            {/* Theme Database Grid Card */}
-            <div className="glass-card full-width-card">
-              <ThemeSelector
-                currentTheme={config.theme}
-                onSelectThemePreset={handleSelectThemePreset}
-              />
             </div>
 
             {/* Embedded Video Gallery Quick Section */}
@@ -568,12 +514,11 @@ export default function App() {
           <div className="glass-card tab-content-card">
             <div className="section-title">
               <h2>{t.navStudio}</h2>
-              <p>Create custom color schemes and export your theme configuration.</p>
+              <p>Escolha entre Black e Claro, e exporte ou importe a configuração do painel.</p>
             </div>
             <ThemePreview
-              customColors={config.customColors}
-              onChangeColor={handleCustomColorChange}
-              onResetCustomColors={handleResetCustomColors}
+              currentTheme={config.theme}
+              onToggleTheme={handleQuickThemeToggle}
               onImportTheme={handleImportThemeConfig}
               fullConfig={config}
             />

@@ -355,81 +355,14 @@ export const READY_HUD_GIF_THEMES = MEDIA_CATALOG.map((scene) => {
 });
 
 // ============================================================
-// TEMAS DA INTERFACE DO PAINEL
+// TEMA DA INTERFACE DO SITE
 // ============================================================
-export const PRESET_THEMES_DATABASE = [
-  { id: 'light', name: 'Claro Moderno', category: 'Minimalista', primary: '#2563eb', secondary: '#4f46e5', bg: '#ffffff', surface: '#f8fafc', card: '#ffffff', text: '#0f172a', border: '#e2e8f0', radius: '18px', suggestedVideo: 'ocean-waves' },
-  { id: 'dark', name: 'Escuro Elegante', category: 'Elegante', primary: '#3b82f6', secondary: '#60a5fa', bg: '#0f172a', surface: '#111827', card: '#1e293b', text: '#ffffff', border: '#334155', radius: '18px', suggestedVideo: 'deep-space' },
-  { id: 'gamer', name: 'Gamer RGB', category: 'Gaming', primary: '#00ff66', secondary: '#ff0055', bg: '#050505', surface: '#0a0a0f', card: '#0f172a', text: '#ffffff', border: '#00ff66', radius: '14px', suggestedVideo: 'cyber-city' },
-  { id: 'neon', name: 'Cyber Neon', category: 'Cyberpunk', primary: '#7c3aed', secondary: '#ec4899', bg: '#09090b', surface: '#120e24', card: '#18181b', text: '#ffffff', border: '#9333ea', radius: '20px', suggestedVideo: 'neon-tunnel' },
-  { id: 'nature', name: 'Natureza Verde', category: 'Natureza', primary: '#10b981', secondary: '#34d399', bg: '#061a14', surface: '#0b2920', card: '#10382c', text: '#ecfdf5', border: '#059669', radius: '18px', suggestedVideo: 'aurora-borealis' },
-  { id: 'corporate', name: 'Corporativo Blue', category: 'Profissional', primary: '#0284c7', secondary: '#38bdf8', bg: '#0f172a', surface: '#1e293b', card: '#334155', text: '#f8fafc', border: '#475569', radius: '12px', suggestedVideo: 'hologram-globe' },
-  { id: 'vaporwave', name: 'Vaporwave 80s', category: 'Retro', primary: '#ff71ce', secondary: '#01cdfe', bg: '#12002b', surface: '#1d0042', card: '#29005e', text: '#fffbfe', border: '#ff71ce', radius: '22px', suggestedVideo: 'synthwave-grid' },
-  { id: 'sunset', name: 'Pôr do Sol Dourado', category: 'Vibrante', primary: '#f97316', secondary: '#eab308', bg: '#1c0a00', surface: '#2e1202', card: '#421a03', text: '#fff7ed', border: '#ea580c', radius: '18px', suggestedVideo: 'fireplace' },
-  { id: 'ocean', name: 'Oceano Profundo', category: 'Relaxamento', primary: '#06b6d4', secondary: '#3b82f6', bg: '#031b2e', surface: '#072a45', card: '#0a385c', text: '#ecfeff', border: '#0891b2', radius: '20px', suggestedVideo: 'ocean-waves' },
-  { id: 'dracula', name: 'Dracula Gothic', category: 'Elegante', primary: '#bd93f9', secondary: '#ff79c6', bg: '#282a36', surface: '#343746', card: '#44475a', text: '#f8f8f2', border: '#6272a4', radius: '16px', suggestedVideo: 'deep-space' },
-  { id: 'aurora', name: 'Aurora Boreal', category: 'Natureza', primary: '#2dd4bf', secondary: '#a855f7', bg: '#051923', surface: '#002b3d', card: '#003554', text: '#e0f2fe', border: '#00a6fb', radius: '18px', suggestedVideo: 'aurora-borealis' },
-  { id: 'nord', name: 'Nordic Frost', category: 'Minimalista', primary: '#88c0d0', secondary: '#81a1c1', bg: '#2e3440', surface: '#3b4252', card: '#434c5e', text: '#eceff4', border: '#4c566a', radius: '14px', suggestedVideo: 'lofi-rain' },
-  { id: 'matrix', name: 'Matrix Terminal', category: 'Gaming', primary: '#00ff41', secondary: '#008f11', bg: '#000803', surface: '#02160a', card: '#04220f', text: '#c8ffd8', border: '#00b52e', radius: '10px', suggestedVideo: 'matrix-rain' },
-
-  // --- Gaming --------------------------------------------------------------
-  { id: 'rog-red', name: 'ROG Vermelho', category: 'Gaming', primary: '#ff2d55', secondary: '#ff7a00', bg: '#0a0204', surface: '#170509', card: '#22070d', text: '#fff1f3', border: '#ff2d55', radius: '12px', suggestedVideo: 'tokyo-night' },
-  { id: 'razer-green', name: 'Verde Competitivo', category: 'Gaming', primary: '#44d62c', secondary: '#00ff8c', bg: '#050805', surface: '#0a1408', card: '#0f1d0c', text: '#f0fff0', border: '#44d62c', radius: '12px', suggestedVideo: 'hex-grid-pulse' },
-  { id: 'esports-blue', name: 'E-Sports Azul', category: 'Gaming', primary: '#2563eb', secondary: '#22d3ee', bg: '#020617', surface: '#0b1226', card: '#131e3c', text: '#e0f2fe', border: '#1d4ed8', radius: '14px', suggestedVideo: 'data-rain-blue' },
-  { id: 'toxic-lime', name: 'Toxic Lime', category: 'Gaming', primary: '#a3e635', secondary: '#facc15', bg: '#0a0f02', surface: '#141d06', card: '#1d290a', text: '#f7ffe0', border: '#84cc16', radius: '12px', suggestedVideo: 'radar-sweep' },
-  { id: 'stealth-carbon', name: 'Carbono Stealth', category: 'Gaming', primary: '#e2e8f0', secondary: '#94a3b8', bg: '#08090b', surface: '#111318', card: '#181b22', text: '#f8fafc', border: '#2b303b', radius: '10px', suggestedVideo: 'liquid-metal' },
-
-  // --- Cyberpunk -----------------------------------------------------------
-  { id: 'cyber-magenta', name: 'Cyber Magenta', category: 'Cyberpunk', primary: '#ff3ca0', secondary: '#00e5ff', bg: '#0b0114', surface: '#170426', card: '#210836', text: '#ffe9f7', border: '#ff3ca0', radius: '18px', suggestedVideo: 'tokyo-night' },
-  { id: 'acid-teal', name: 'Ácido Turquesa', category: 'Cyberpunk', primary: '#00ffbe', secondary: '#0ea5e9', bg: '#00110d', surface: '#02201a', card: '#042d24', text: '#e0fff7', border: '#00ffbe', radius: '16px', suggestedVideo: 'hex-tunnel' },
-  { id: 'blade-amber', name: 'Blade Âmbar', category: 'Cyberpunk', primary: '#fbbf24', secondary: '#f97316', bg: '#0d0700', surface: '#1a0f00', card: '#261700', text: '#fff7e6', border: '#d97706', radius: '14px', suggestedVideo: 'binary-flow' },
-  { id: 'ghost-violet', name: 'Ghost Violeta', category: 'Cyberpunk', primary: '#c084fc', secondary: '#7c3aed', bg: '#0a0616', surface: '#150c28', card: '#1f1239', text: '#f3e8ff', border: '#8b5cf6', radius: '20px', suggestedVideo: 'vortex-spiral' },
-
-  // --- Minimalista ---------------------------------------------------------
-  { id: 'paper-white', name: 'Papel Claro', category: 'Minimalista', primary: '#0f172a', secondary: '#475569', bg: '#fdfdfc', surface: '#f4f4f2', card: '#ffffff', text: '#1c1917', border: '#e7e5e4', radius: '14px', suggestedVideo: 'cloud-drift' },
-  { id: 'slate-mono', name: 'Cinza Mono', category: 'Minimalista', primary: '#64748b', secondary: '#94a3b8', bg: '#0f1115', surface: '#171a20', card: '#1f232b', text: '#e2e8f0', border: '#2d323c', radius: '12px', suggestedVideo: 'dot-matrix' },
-  { id: 'ice-clean', name: 'Gelo Limpo', category: 'Minimalista', primary: '#38bdf8', secondary: '#bae6fd', bg: '#04121c', surface: '#082234', card: '#0c3049', text: '#ecfeff', border: '#0e7490', radius: '16px', suggestedVideo: 'snowfall' },
-  { id: 'sand-soft', name: 'Areia Suave', category: 'Minimalista', primary: '#d6b58c', secondary: '#e7d3b7', bg: '#151109', surface: '#221b11', card: '#2f2618', text: '#faf3e8', border: '#7c6544', radius: '18px', suggestedVideo: 'ocean-waves' },
-  { id: 'mono-green', name: 'Fósforo Verde', category: 'Minimalista', primary: '#4ade80', secondary: '#86efac', bg: '#020805', surface: '#04120a', card: '#061c10', text: '#dcfce7', border: '#166534', radius: '8px', suggestedVideo: 'oscilloscope' },
-
-  // --- Elegante ------------------------------------------------------------
-  { id: 'gold-luxe', name: 'Dourado Luxo', category: 'Elegante', primary: '#fbbf24', secondary: '#d4af37', bg: '#0c0a04', surface: '#171208', card: '#221a0c', text: '#fff9e6', border: '#a16207', radius: '20px', suggestedVideo: 'arc-reactor-gold' },
-  { id: 'wine-noir', name: 'Vinho Noir', category: 'Elegante', primary: '#e11d48', secondary: '#fb7185', bg: '#0d0407', surface: '#1a070d', card: '#260a14', text: '#ffe4e9', border: '#9f1239', radius: '18px', suggestedVideo: 'lava-lamp' },
-  { id: 'emerald-suit', name: 'Esmeralda', category: 'Elegante', primary: '#10b981', secondary: '#6ee7b7', bg: '#04120d', surface: '#072019', card: '#0a2e23', text: '#ecfdf5', border: '#047857', radius: '18px', suggestedVideo: 'firefly-night' },
-  { id: 'royal-indigo', name: 'Índigo Real', category: 'Elegante', primary: '#818cf8', secondary: '#c7d2fe', bg: '#070917', surface: '#0d1128', card: '#141a3a', text: '#eef2ff', border: '#4f46e5', radius: '20px', suggestedVideo: 'galaxy-spiral' },
-  { id: 'onyx-cyan', name: 'Ônix Ciano', category: 'Elegante', primary: '#22d3ee', secondary: '#67e8f9', bg: '#05080a', surface: '#0b1216', card: '#111c22', text: '#ecfeff', border: '#0e7490', radius: '16px', suggestedVideo: 'holo-cube' },
-
-  // --- Natureza ------------------------------------------------------------
-  { id: 'forest-deep', name: 'Floresta Profunda', category: 'Natureza', primary: '#22c55e', secondary: '#a3e635', bg: '#04120b', surface: '#082015', card: '#0c2e1e', text: '#f0fdf4', border: '#15803d', radius: '18px', suggestedVideo: 'firefly-night' },
-  { id: 'sakura-soft', name: 'Sakura', category: 'Natureza', primary: '#f9a8d4', secondary: '#fbcfe8', bg: '#170a11', surface: '#24101b', card: '#321626', text: '#fff1f8', border: '#be185d', radius: '22px', suggestedVideo: 'sakura-petals' },
-  { id: 'desert-dune', name: 'Duna do Deserto', category: 'Natureza', primary: '#f59e0b', secondary: '#fcd34d', bg: '#140d03', surface: '#211606', card: '#2f200a', text: '#fffbeb', border: '#b45309', radius: '16px', suggestedVideo: 'plasma-magma' },
-  { id: 'glacier', name: 'Geleira', category: 'Natureza', primary: '#7dd3fc', secondary: '#e0f2fe', bg: '#04141f', surface: '#072434', card: '#0b3349', text: '#f0f9ff', border: '#0369a1', radius: '18px', suggestedVideo: 'snowfall' },
-  { id: 'moss-stone', name: 'Musgo e Pedra', category: 'Natureza', primary: '#84cc16', secondary: '#bef264', bg: '#0c0f08', surface: '#151a0e', card: '#1f2615', text: '#f7fee7', border: '#4d7c0f', radius: '14px', suggestedVideo: 'cloud-drift' },
-
-  // --- Retro ---------------------------------------------------------------
-  { id: 'arcade-cabinet', name: 'Fliperama', category: 'Retro', primary: '#ff2d6f', secondary: '#ffd21e', bg: '#12021a', surface: '#1e0429', card: '#2b0739', text: '#fff0fb', border: '#ff2d6f', radius: '10px', suggestedVideo: 'arcade-kaleido' },
-  { id: 'crt-amber', name: 'CRT Âmbar', category: 'Retro', primary: '#ffb000', secondary: '#ff8c00', bg: '#0d0800', surface: '#181000', card: '#231800', text: '#ffedcc', border: '#a35c00', radius: '6px', suggestedVideo: 'static-noise' },
-  { id: 'outrun-purple', name: 'Outrun Roxo', category: 'Retro', primary: '#c026d3', secondary: '#22d3ee', bg: '#12021f', surface: '#1d0533', card: '#290947', text: '#fdf4ff', border: '#a21caf', radius: '18px', suggestedVideo: 'outrun-mountains' },
-  { id: 'vhs-tape', name: 'Fita VHS', category: 'Retro', primary: '#01cdfe', secondary: '#ff71ce', bg: '#0a0a10', surface: '#12121c', card: '#1b1b28', text: '#eef2ff', border: '#3f3f6b', radius: '8px', suggestedVideo: 'vhs-glitch' },
-
-  // --- Profissional --------------------------------------------------------
-  { id: 'ops-dashboard', name: 'Painel de Operações', category: 'Profissional', primary: '#0ea5e9', secondary: '#7dd3fc', bg: '#0b1017', surface: '#111925', card: '#182233', text: '#f1f5f9', border: '#334155', radius: '10px', suggestedVideo: 'data-stream-bars' },
-  { id: 'lab-white', name: 'Laboratório Claro', category: 'Profissional', primary: '#0f766e', secondary: '#14b8a6', bg: '#f7fafc', surface: '#edf2f7', card: '#ffffff', text: '#102a43', border: '#cbd5e0', radius: '12px', suggestedVideo: 'pcb-blue' },
-  { id: 'server-rack', name: 'Rack de Servidor', category: 'Profissional', primary: '#22c55e', secondary: '#4ade80', bg: '#0a0d0b', surface: '#111614', card: '#18211d', text: '#ecfdf5', border: '#166534', radius: '8px', suggestedVideo: 'heartbeat-ekg' },
-  { id: 'blueprint', name: 'Planta Técnica', category: 'Profissional', primary: '#60a5fa', secondary: '#bfdbfe', bg: '#061224', surface: '#0a1c38', card: '#0f274c', text: '#eff6ff', border: '#1d4ed8', radius: '6px', suggestedVideo: 'holo-cube' },
-
-  // --- Vibrante ------------------------------------------------------------
-  { id: 'mango-punch', name: 'Manga Vibrante', category: 'Vibrante', primary: '#fb923c', secondary: '#facc15', bg: '#140800', surface: '#221000', card: '#301700', text: '#fff7ed', border: '#ea580c', radius: '20px', suggestedVideo: 'plasma-magma' },
-  { id: 'bubblegum', name: 'Chiclete', category: 'Vibrante', primary: '#f472b6', secondary: '#38bdf8', bg: '#150818', surface: '#210d26', card: '#2e1235', text: '#fdf2f8', border: '#db2777', radius: '24px', suggestedVideo: 'mandala-spin' },
-  { id: 'electric-lime', name: 'Lima Elétrica', category: 'Vibrante', primary: '#bef264', secondary: '#22d3ee', bg: '#0a1005', surface: '#131c09', card: '#1c290e', text: '#f7fee7', border: '#65a30d', radius: '16px', suggestedVideo: 'voronoi-cells' },
-  { id: 'sunburst', name: 'Explosão Solar', category: 'Vibrante', primary: '#ef4444', secondary: '#fbbf24', bg: '#160404', surface: '#230707', card: '#310b0b', text: '#fef2f2', border: '#b91c1c', radius: '18px', suggestedVideo: 'ember-glow' },
-
-  // --- Relaxamento ---------------------------------------------------------
-  { id: 'midnight-lofi', name: 'Lo-Fi Meia-Noite', category: 'Relaxamento', primary: '#818cf8', secondary: '#a5b4fc', bg: '#080a14', surface: '#0f1220', card: '#171b2e', text: '#e0e7ff', border: '#3730a3', radius: '20px', suggestedVideo: 'lofi-rain' },
-  { id: 'tea-green', name: 'Chá Verde', category: 'Relaxamento', primary: '#6ee7b7', secondary: '#a7f3d0', bg: '#061512', surface: '#0a231e', card: '#0f312a', text: '#ecfdf5', border: '#0f766e', radius: '20px', suggestedVideo: 'bubbles-rise' },
-  { id: 'candle-warm', name: 'Luz de Vela', category: 'Relaxamento', primary: '#fdba74', secondary: '#fcd34d', bg: '#120a04', surface: '#1e1109', card: '#2b190d', text: '#fff7ed', border: '#9a3412', radius: '22px', suggestedVideo: 'fireplace' },
-  { id: 'deep-calm', name: 'Calma Profunda', category: 'Relaxamento', primary: '#38bdf8', secondary: '#818cf8', bg: '#04070f', surface: '#080d1a', card: '#0d1526', text: '#e2e8f0', border: '#1e3a5f', radius: '20px', suggestedVideo: 'breathe-dark' }
-];
+// O site tem dois temas e só dois: 'black' (padrão) e 'light'. As 60 paletas
+// que existiam aqui repintavam a interface inteira e foram removidas — quem
+// manda na aparência do site agora é o CSS (src/themes/black.css e light.css).
+//
+// As categorias abaixo continuam: elas classificam os temas da COMUNIDADE
+// (FeedPage, PublishPage), não a cor do site.
 
 export const THEME_CATEGORIES = ['Todos', 'Minimalista', 'Elegante', 'Gaming', 'Cyberpunk', 'Natureza', 'Profissional', 'Retro', 'Vibrante', 'Relaxamento'];
 
@@ -438,15 +371,18 @@ export const THEME_CATEGORIES = ['Todos', 'Minimalista', 'Elegante', 'Gaming', '
 export const CATEGORIES = ['Todos', ...MEDIA_CATEGORIES, 'Favoritos', 'Meus Vídeos'];
 
 export const DEFAULT_PREFERENCES = {
-  theme: 'dark',
+  // 'black' ou 'light' — ver src/themes/themeManager.js
+  theme: 'black',
+  // Paleta que acompanha o tema publicado na comunidade (PublishPage) e o
+  // pacote exportado. Não pinta mais o site: a interface é só black/claro.
   customColors: {
     primary: '#3b82f6',
     secondary: '#60a5fa',
-    background: '#0f172a',
-    surface: '#111827',
-    card: '#1e293b',
+    background: '#000000',
+    surface: '#0a0a0c',
+    card: '#121216',
     text: '#ffffff',
-    border: '#334155',
+    border: '#26262e',
     radius: '18px'
   },
   video: {

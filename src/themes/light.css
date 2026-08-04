@@ -1,0 +1,44 @@
+/* Tema Claro — a única alternativa ao Black.
+ *
+ * Sobrescreve as mesmas variáveis do black.css. Tudo que o index.css desenha
+ * com var() acompanha sozinho; o que estava com cor cravada foi tokenizado
+ * (veja a seção "AJUSTES DO TEMA CLARO" no fim do index.css). */
+
+[data-theme="light"] {
+  --background: #ffffff;
+  --surface: #f6f7f9;
+  --card: #ffffff;
+  --card-glass: rgba(255, 255, 255, 0.82);
+
+  /* Azul um passo mais escuro que o do Black: o mesmo #3b82f6 sobre branco
+   * derruba o contraste do texto secundário e dos ícones. */
+  --primary: #2563eb;
+  --secondary: #4f46e5;
+
+  --text: #0f172a;
+  --text-secondary: #52606d;
+
+  --border: #e2e8f0;
+
+  --shadow: 0 8px 25px rgba(15, 23, 42, 0.10);
+
+  /* --- Fundo artístico: mesma composição, invertida ---------------------
+   * Os brilhos continuam existindo, só que suaves sobre branco em vez de
+   * neon sobre preto. Sem isso o modo claro seria texto escuro sobre a arte
+   * preta — ilegível. */
+  --art-base: #f4f6fa;
+  --art-gradient: linear-gradient(160deg, #ffffff 0%, #eef2f8 55%, #f7f9fc 100%);
+  --art-glow-1: rgba(37, 99, 235, 0.10);
+  --art-glow-2: rgba(124, 58, 237, 0.09);
+  --art-glow-3: rgba(6, 182, 212, 0.08);
+  --art-grid-line: rgba(15, 23, 42, 0.045);
+  --art-scanline: rgba(15, 23, 42, 0.018);
+  --art-vignette: rgba(15, 23, 42, 0.08);
+
+  /* Véus invertidos: no claro, escurecer é que cria relevo. */
+  --veil-soft: rgba(15, 23, 42, 0.04);
+  --veil: rgba(15, 23, 42, 0.07);
+  --veil-strong: rgba(15, 23, 42, 0.14);
+
+  --overlay-bg: rgba(255, 255, 255, 0.35);
+}

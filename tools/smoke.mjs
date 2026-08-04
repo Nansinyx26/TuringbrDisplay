@@ -31,7 +31,7 @@ const { VideoSelector } = await load('/src/components/VideoSelector.jsx');
 const { UploadPanel } = await load('/src/components/UploadPanel.jsx');
 const { VideoControlsPanel } = await load('/src/components/VideoControlsPanel.jsx');
 const { ThemePreview } = await load('/src/components/ThemePreview.jsx');
-const { ThemeSelector } = await load('/src/components/ThemeSelector.jsx');
+const { TEMAS_DO_SITE, normalizarTema } = await load('/src/themes/themeManager.js');
 const { TurzxLink } = await load('/src/services/TurzxLink.js');
 const { HudShowcasePage, HUD_ART_CATALOG, ART_GIF_MAP } = await load('/src/components/HudShowcasePage.jsx');
 const { AuthProvider } = await load('/src/context/AuthContext.jsx');
@@ -84,12 +84,9 @@ check('Upload', () => renderToString(comAuth(React.createElement(UploadPanel, { 
 check('Ajustes de vídeo', () => renderToString(React.createElement(VideoControlsPanel, {
   videoSettings: DEFAULT_PREFERENCES.video, onChange: noop, onReset: noop
 })));
-check('Editor de tema', () => renderToString(React.createElement(ThemePreview, {
-  customColors: DEFAULT_PREFERENCES.customColors, onChangeColor: noop,
-  onResetCustomColors: noop, onImportTheme: noop, fullConfig: DEFAULT_PREFERENCES
-})));
-check('Seletor de temas', () => renderToString(React.createElement(ThemeSelector, {
-  currentTheme: 'dark', onSelectThemePreset: noop
+check('Estúdio de tema', () => renderToString(React.createElement(ThemePreview, {
+  currentTheme: 'black', onToggleTheme: noop,
+  onImportTheme: noop, fullConfig: DEFAULT_PREFERENCES
 })));
 check('Arts & HUDs', () => renderToString(React.createElement(HudShowcasePage, {
   currentHudStyle: 'cyber', currentArtId: null,
@@ -213,8 +210,22 @@ for (const c of READY_HUD_GIF_THEMES) {
   if (!ids.has(c.gifId)) { console.log(`  FAIL combo "${c.id}" aponta pro GIF inexistente "${c.gifId}"`); bad++; }
   if (!c.gifUrl) { console.log(`  FAIL combo "${c.id}" sem gifUrl`); bad++; }
 }
-for (const t of prefs.PRESET_THEMES_DATABASE) {
-  if (!ids.has(t.suggestedVideo)) { console.log(`  FAIL tema "${t.id}" sugere GIF inexistente "${t.suggestedVideo}"`); bad++; }
+// O site tem dois temas e só dois. Se alguém reintroduzir uma paleta de
+// interface aqui, este teste avisa antes de a tela voltar a ter 60 cores.
+if (TEMAS_DO_SITE.join(',') !== 'black,light') {
+  console.log(`  FAIL temas do site deveriam ser black,light — vieram "${TEMAS_DO_SITE.join(',')}"`); bad++;
+}
+if (!TEMAS_DO_SITE.includes(DEFAULT_PREFERENCES.theme)) {
+  console.log(`  FAIL tema padrão "${DEFAULT_PREFERENCES.theme}" não é um tema do site`); bad++;
+}
+// Config de versão antiga não pode deixar o <html> com um tema sem CSS.
+for (const antigo of ['neon', 'matrix', 'gamer', 'dracula', undefined]) {
+  if (!TEMAS_DO_SITE.includes(normalizarTema(antigo))) {
+    console.log(`  FAIL tema legado "${antigo}" não migrou para um tema válido`); bad++;
+  }
+}
+if (normalizarTema('paper-white') !== 'light') {
+  console.log('  FAIL tema legado claro deveria migrar para "light"'); bad++;
 }
 // Cada arte de HUD precisa de um GIF pareado existente — o "Aplicar" da aba
 // Arts & HUDs depende disso para montar o fundo na telinha.
@@ -233,7 +244,7 @@ failures += bad;
 console.log(
   `  ${bad === 0 ? 'OK  ' : 'FAIL'} ${PRESET_VIDEOS_DATABASE.length} fundos `
   + `(${perFormat.gif} gif / ${perFormat.mp4} mp4 / ${perFormat.jpg} img), `
-  + `${READY_HUD_GIF_THEMES.length} combos, ${prefs.PRESET_THEMES_DATABASE.length} temas, `
+  + `${READY_HUD_GIF_THEMES.length} combos, ${TEMAS_DO_SITE.length} temas de site, `
   + `${HUD_ART_CATALOG.length} artes, ${prefs.WIDGET_LIBRARY.length} widgets, `
   + `${prefs.SENSOR_FIELDS.length} sensores — ${bad} referências quebradas`
 );

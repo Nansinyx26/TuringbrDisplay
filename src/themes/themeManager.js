@@ -1,52 +1,51 @@
-// Theme Manager utility for switching CSS themes and applying theme preset database models
+// Tema do site. São dois: 'black' (padrão) e 'light'.
+//
+// Antes daqui saíam 60 paletas que repintavam o site inteiro por variáveis
+// inline no <html>. Isso foi removido: a aparência do site agora vem só do CSS
+// (black.css / light.css). As paletas coloridas continuam existindo onde fazem
+// sentido — no tema da TELINHA e nos temas da comunidade —, não na interface.
 
-import { PRESET_THEMES_DATABASE } from '../services/UserPreferences';
+export const TEMAS_DO_SITE = ['black', 'light'];
+
+export const TEMA_PADRAO = 'black';
+
+/**
+ * Converte qualquer valor salvo para um tema válido.
+ *
+ * Configs gravadas por versões anteriores trazem ids como 'neon', 'matrix' ou
+ * 'dracula'. Sem esta tradução o <html> ficaria com data-theme="neon", que não
+ * casa com nenhum CSS, e o site subiria sem variável nenhuma — texto invisível.
+ * Todo id antigo escuro cai no black; os dois claros conhecidos caem no light.
+ */
+export function normalizarTema(valor) {
+  if (TEMAS_DO_SITE.includes(valor)) return valor;
+  if (valor === 'paper-white' || valor === 'lab-white') return 'light';
+  return TEMA_PADRAO;
+}
 
 export const themeManager = {
-  // Apply theme dataset attribute or fallback variables
-  setTheme: (themeName) => {
-    document.documentElement.dataset.theme = themeName;
-    return themeName;
+  TEMAS_DO_SITE,
+  TEMA_PADRAO,
+  normalizarTema,
+
+  /** Grava o tema no <html>. Devolve o tema que de fato foi aplicado. */
+  setTheme: (nome) => {
+    const tema = normalizarTema(nome);
+    document.documentElement.dataset.theme = tema;
+    return tema;
   },
 
-  // Apply a full preset theme object from database
-  applyThemePreset: (presetObj) => {
-    if (!presetObj) return;
-    document.documentElement.dataset.theme = presetObj.id;
+  /** O contrário do tema atual — é o que o botão da barra usa. */
+  proximoTema: (atual) => (normalizarTema(atual) === 'light' ? 'black' : 'light'),
+
+  /**
+   * Limpa variáveis inline deixadas no <html> por versões antigas do painel.
+   * Enquanto elas estiverem lá, ganham do CSS por especificidade e o site
+   * continua com as cores do preset antigo mesmo depois da troca de tema.
+   */
+  limparVariaveisInline: () => {
     const root = document.documentElement;
-
-    root.style.setProperty('--primary', presetObj.primary);
-    root.style.setProperty('--secondary', presetObj.secondary);
-    root.style.setProperty('--background', presetObj.bg);
-    root.style.setProperty('--surface', presetObj.surface);
-    root.style.setProperty('--card', presetObj.card);
-    root.style.setProperty('--text', presetObj.text);
-    root.style.setProperty('--border', presetObj.border);
-    root.style.setProperty('--radius', presetObj.radius || '18px');
-  },
-
-  // Apply custom CSS variable overrides
-  setCustomVariables: (customColors) => {
-    if (!customColors) return;
-    const root = document.documentElement;
-
-    if (customColors.primary) root.style.setProperty('--primary', customColors.primary);
-    if (customColors.secondary) root.style.setProperty('--secondary', customColors.secondary);
-    if (customColors.background) root.style.setProperty('--background', customColors.background);
-    if (customColors.surface) root.style.setProperty('--surface', customColors.surface);
-    if (customColors.card) root.style.setProperty('--card', customColors.card);
-    if (customColors.text) root.style.setProperty('--text', customColors.text);
-    if (customColors.border) root.style.setProperty('--border', customColors.border);
-    if (customColors.radius) root.style.setProperty('--radius', customColors.radius);
-  },
-
-  // Reset custom style overrides back to default theme
-  resetVariables: () => {
-    const root = document.documentElement;
-    ['--primary', '--secondary', '--background', '--surface', '--card', '--text', '--border', '--radius'].forEach(prop => {
-      root.style.removeProperty(prop);
-    });
-  },
-
-  getPresetsDatabase: () => PRESET_THEMES_DATABASE
+    ['--primary', '--secondary', '--background', '--surface', '--card', '--text', '--border', '--radius']
+      .forEach((prop) => root.style.removeProperty(prop));
+  }
 };

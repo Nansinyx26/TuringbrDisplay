@@ -1,14 +1,18 @@
 import React from 'react';
-import { Sparkles, Download, Upload, Share2, RefreshCw } from 'lucide-react';
+import { Download, Upload, Share2, Moon, Sun, Check } from 'lucide-react';
 import { ThemeStorage } from '../services/ThemeStorage';
+import { TEMAS_DO_SITE, normalizarTema } from '../themes/themeManager';
 
-export const ThemePreview = ({
-  customColors,
-  onChangeColor,
-  onResetCustomColors,
-  onImportTheme,
-  fullConfig
-}) => {
+const ROTULOS = {
+  black: { nome: 'Black', descricao: 'Preto real — o padrão do site.', Icone: Moon },
+  light: { nome: 'Claro', descricao: 'Fundo claro para ambiente iluminado.', Icone: Sun }
+};
+
+// Antes daqui saíam 6 seletores de cor que repintavam o site inteiro. O site
+// agora tem dois temas e só dois, então o que resta é escolher entre eles —
+// e as ações de arquivo, que nunca tiveram a ver com cor.
+export const ThemePreview = ({ currentTheme, onToggleTheme, onImportTheme, fullConfig }) => {
+  const temaAtivo = normalizarTema(currentTheme);
 
   const handleExport = () => {
     ThemeStorage.exportConfigAsJSON(fullConfig);
@@ -29,7 +33,7 @@ export const ThemePreview = ({
   const handleShare = () => {
     const shareData = {
       title: 'Meu Tema Personalizado',
-      text: `Confira meu tema personalizado no Video Dashboard!`,
+      text: 'Confira meu tema personalizado no Video Dashboard!',
       url: window.location.href
     };
     if (navigator.share) {
@@ -43,104 +47,36 @@ export const ThemePreview = ({
   return (
     <div className="theme-studio-container">
       <div className="section-header">
-        <Sparkles size={18} className="icon-accent" />
-        <h3>Editor de Tema Personalizado</h3>
-        <button className="reset-mini-btn" onClick={onResetCustomColors}>
-          <RefreshCw size={14} /> Resetar Cores
-        </button>
+        <Moon size={18} className="icon-accent" />
+        <h3>Tema do Site</h3>
       </div>
 
-      <div className="color-pickers-grid">
-        <div className="color-field">
-          <label>Cor Primária</label>
-          <div className="color-input-wrapper">
-            <input
-              type="color"
-              value={customColors.primary || '#3b82f6'}
-              onChange={(e) => onChangeColor('primary', e.target.value)}
-            />
-            <span>{customColors.primary}</span>
-          </div>
-        </div>
-
-        <div className="color-field">
-          <label>Cor Secundária</label>
-          <div className="color-input-wrapper">
-            <input
-              type="color"
-              value={customColors.secondary || '#60a5fa'}
-              onChange={(e) => onChangeColor('secondary', e.target.value)}
-            />
-            <span>{customColors.secondary}</span>
-          </div>
-        </div>
-
-        <div className="color-field">
-          <label>Fundo da Interface</label>
-          <div className="color-input-wrapper">
-            <input
-              type="color"
-              value={customColors.background || '#0f172a'}
-              onChange={(e) => onChangeColor('background', e.target.value)}
-            />
-            <span>{customColors.background}</span>
-          </div>
-        </div>
-
-        <div className="color-field">
-          <label>Superfície (Surface)</label>
-          <div className="color-input-wrapper">
-            <input
-              type="color"
-              value={customColors.surface || '#111827'}
-              onChange={(e) => onChangeColor('surface', e.target.value)}
-            />
-            <span>{customColors.surface}</span>
-          </div>
-        </div>
-
-        <div className="color-field">
-          <label>Cartões (Cards)</label>
-          <div className="color-input-wrapper">
-            <input
-              type="color"
-              value={customColors.card || '#1e293b'}
-              onChange={(e) => onChangeColor('card', e.target.value)}
-            />
-            <span>{customColors.card}</span>
-          </div>
-        </div>
-
-        <div className="color-field">
-          <label>Bordas</label>
-          <div className="color-input-wrapper">
-            <input
-              type="color"
-              value={customColors.border || '#334155'}
-              onChange={(e) => onChangeColor('border', e.target.value)}
-            />
-            <span>{customColors.border}</span>
-          </div>
-        </div>
+      <div className="site-theme-choices">
+        {TEMAS_DO_SITE.map((id) => {
+          const { nome, descricao, Icone } = ROTULOS[id];
+          const ativo = temaAtivo === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`site-theme-option ${ativo ? 'active' : ''}`}
+              aria-pressed={ativo}
+              // Só faz sentido clicar no que não está ativo: são dois estados.
+              onClick={() => { if (!ativo) onToggleTheme(); }}
+            >
+              <span className={`site-theme-swatch swatch-${id}`}>
+                <Icone size={18} />
+              </span>
+              <span className="site-theme-text">
+                <strong>{nome}</strong>
+                <small>{descricao}</small>
+              </span>
+              {ativo && <Check size={16} className="site-theme-check" />}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Radius Slider */}
-      <div className="slider-item" style={{ marginTop: '16px' }}>
-        <div className="slider-header">
-          <span>Arredondamento das Bordas (Border Radius)</span>
-          <span className="slider-value">{customColors.radius || '18px'}</span>
-        </div>
-        <input
-          type="range"
-          min="0"
-          max="32"
-          step="2"
-          value={parseInt(customColors.radius || 18, 10)}
-          onChange={(e) => onChangeColor('radius', `${e.target.value}px`)}
-        />
-      </div>
-
-      {/* Extra Action Buttons */}
       <div className="theme-actions-row">
         <button className="btn btn-secondary" onClick={handleExport}>
           <Download size={16} /> Exportar Tema (JSON)

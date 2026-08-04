@@ -1,9 +1,8 @@
-@import './themes/default.css';
-@import './themes/dark.css';
-@import './themes/gamer.css';
-@import './themes/neon.css';
-@import './themes/nature.css';
-@import './themes/corporate.css';
+/* O site tem dois temas e só dois: Black (padrão) e Claro.
+   A ordem importa — black.css define as variáveis em :root, light.css
+   sobrescreve sob [data-theme="light"]. */
+@import './themes/black.css';
+@import './themes/light.css';
 
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Share+Tech+Mono&display=swap');
 
@@ -16,16 +15,17 @@
 }
 
 body {
-  /* Base preta fixa: a troca de tema muda cards/acentos, nunca o fundo. */
-  background-color: #000000;
+  /* Segue o tema: Black pinta preto, Claro pinta claro. Antes era #000 fixo,
+     o que impedia qualquer modo claro de existir de verdade. */
+  background-color: var(--art-base);
   color: var(--text);
   min-height: 100vh;
-  transition: color var(--transition);
+  transition: color var(--transition), background-color var(--transition);
   overflow-x: hidden;
 }
 
 /* ==========================================================================
-   FUNDO ARTÍSTICO PRETO FIXO (não muda com tema nem com GIF da telinha)
+   FUNDO ARTÍSTICO (acompanha o tema; não muda com o GIF da telinha)
    ========================================================================== */
 
 #app-art-background {
@@ -33,8 +33,9 @@ body {
   inset: 0;
   z-index: -999;
   pointer-events: none;
-  background: #000000;
+  background: var(--art-base);
   overflow: hidden;
+  transition: background var(--transition);
 }
 
 #app-art-background .art-layer {
@@ -45,17 +46,17 @@ body {
 /* Brilhos frios difusos — a "arte" propriamente dita */
 .art-glow {
   background:
-    radial-gradient(60% 55% at 18% 12%, rgba(0, 240, 255, 0.16) 0%, transparent 62%),
-    radial-gradient(55% 50% at 82% 8%, rgba(124, 58, 237, 0.16) 0%, transparent 60%),
-    radial-gradient(70% 60% at 50% 108%, rgba(0, 255, 140, 0.10) 0%, transparent 65%),
-    linear-gradient(160deg, #05070d 0%, #000000 55%, #04060b 100%);
+    radial-gradient(60% 55% at 18% 12%, var(--art-glow-1) 0%, transparent 62%),
+    radial-gradient(55% 50% at 82% 8%, var(--art-glow-2) 0%, transparent 60%),
+    radial-gradient(70% 60% at 50% 108%, var(--art-glow-3) 0%, transparent 65%),
+    var(--art-gradient);
 }
 
 /* Malha técnica sutil */
 .art-grid {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(var(--art-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--art-grid-line) 1px, transparent 1px);
   background-size: 64px 64px, 64px 64px;
   mask-image: radial-gradient(120% 100% at 50% 0%, #000 0%, transparent 78%);
   -webkit-mask-image: radial-gradient(120% 100% at 50% 0%, #000 0%, transparent 78%);
@@ -65,17 +66,17 @@ body {
 .art-scanlines {
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0.022) 0px,
-    rgba(255, 255, 255, 0.022) 1px,
+    var(--art-scanline) 0px,
+    var(--art-scanline) 1px,
     transparent 1px,
     transparent 4px
   );
   opacity: 0.5;
 }
 
-/* Vinheta: escurece as bordas e garante leitura do conteúdo */
+/* Vinheta: fecha as bordas e garante leitura do conteúdo */
 .art-vignette {
-  background: radial-gradient(120% 90% at 50% 45%, transparent 30%, rgba(0, 0, 0, 0.72) 100%);
+  background: radial-gradient(120% 90% at 50% 45%, transparent 30%, var(--art-vignette) 100%);
 }
 
 /* ==========================================================================
@@ -1075,131 +1076,13 @@ body {
   gap: 10px;
 }
 
-.theme-presets-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 16px;
-  margin-top: 10px;
-}
-
-.theme-preset-card {
-  background: var(--preset-surface, var(--surface));
-  border: 1px solid var(--preset-border, var(--border));
-  /* o card é uma amostra do preset: o texto acompanha a cor dele, não a do
-     tema ativo do painel, senão presets claros ficam ilegíveis */
-  color: var(--preset-text, var(--text));
-  border-radius: 16px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  cursor: pointer;
-  transition: all 0.28s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.theme-preset-card .preset-name,
-.theme-preset-card .preset-cat-tag {
-  color: var(--preset-text, var(--text));
-}
-
-.theme-preset-card .btn-apply-preset {
-  color: var(--preset-text, var(--text));
-  border-color: var(--preset-border, var(--border));
-}
-
-.theme-preset-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-  border-color: var(--preset-primary, var(--primary));
-}
-
-.theme-preset-card.active {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary);
-}
-
-.preset-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.preset-dots {
-  display: flex;
-  gap: 6px;
-}
-
-.preset-dots .dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-
-.preset-cat-tag {
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-secondary);
-}
-
-.preset-name {
-  font-size: 0.95rem;
-  font-weight: 800;
-  margin-bottom: 8px;
-}
-
-.color-swatch-row {
-  display: flex;
-  gap: 6px;
-}
-
+/* .swatch continua vivo: HudShowcasePage e FeedPage desenham as cores de uma
+   arte/tema com ele. A borda usa o véu do tema para não sumir no claro. */
 .swatch {
   flex: 1;
   height: 18px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.preset-card-footer {
-  margin-top: 4px;
-}
-
-.btn-apply-preset {
-  width: 100%;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1px solid var(--preset-border, var(--border));
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: all 0.25s ease;
-}
-
-.theme-preset-card:hover .btn-apply-preset {
-  background: var(--primary);
-  color: #ffffff;
-  border-color: var(--primary);
-}
-
-.applied-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: #10b981;
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 6px;
+  border: 1px solid var(--veil-strong);
 }
 
 /* UPLOAD PANEL & TURZX 3.5 STYLES */
@@ -1787,49 +1670,6 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: 24px;
-}
-
-.color-pickers-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
-}
-
-.color-field {
-  background: var(--surface);
-  padding: 14px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.color-field label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.color-input-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.color-input-wrapper input[type="color"] {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-  background: transparent;
-}
-
-.color-input-wrapper span {
-  font-size: 0.85rem;
-  font-family: monospace;
-  color: var(--text);
 }
 
 .theme-actions-row {
@@ -4307,4 +4147,123 @@ input[type="range"] {
   .sidebar-close-mobile {
     display: flex;
   }
+}
+
+/* ==========================================================================
+   SELETOR DE TEMA DO SITE (aba Estúdio de Tema)
+   Dois cartões, Black e Claro — substitui os 6 seletores de cor que existiam.
+   ========================================================================== */
+
+.site-theme-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.site-theme-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--transition), background var(--transition), transform 0.2s ease;
+}
+
+.site-theme-option:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+}
+
+.site-theme-option.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
+
+/* As amostras mostram a cor de cada tema, então são cravadas de propósito:
+   precisam ser o preto e o branco reais, não a cor do tema em uso. */
+.site-theme-swatch {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.site-theme-swatch.swatch-black {
+  background: #000000;
+  color: #ffffff;
+}
+
+.site-theme-swatch.swatch-light {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.site-theme-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.site-theme-text strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.site-theme-text small {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.site-theme-check {
+  margin-left: auto;
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   AJUSTES DO TEMA CLARO
+   Regras que assumiam fundo escuro: véu branco sobre branco some, e sombra
+   preta forte fica suja. Só o que de fato quebra — o resto já é var().
+   As telas de dispositivo (mockup da telinha, miniaturas de mídia) ficam
+   escuras nos dois temas de propósito: elas representam hardware, não UI.
+   ========================================================================== */
+
+[data-theme="light"] .hero-card {
+  background: linear-gradient(135deg, var(--card-glass) 0%, var(--veil-soft) 100%);
+}
+
+[data-theme="light"] .glass-card:hover {
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .spinner-mini {
+  border-color: var(--veil-strong);
+  border-top-color: currentColor;
+}
+
+[data-theme="light"] .manifest-preview {
+  background: var(--veil-soft);
+}
+
+[data-theme="light"] .nav-tabs {
+  background: var(--veil-soft);
+}
+
+[data-theme="light"] .nav-tab-btn:hover,
+[data-theme="light"] .dropdown-tab-item {
+  background: var(--veil);
+}
+
+[data-theme="light"] .app-sidebar {
+  box-shadow: 0 0 40px rgba(15, 23, 42, 0.12);
 }

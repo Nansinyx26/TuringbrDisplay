@@ -1,0 +1,58 @@
+/* Tema Black — o padrão do site.
+ *
+ * Fica em :root (e não só em [data-theme="black"]) de propósito: é o que o
+ * navegador pinta antes de o React montar e chamar o themeManager. Sem isso a
+ * primeira pintura sai com as variáveis vazias e a tela pisca branca.
+ *
+ * O seletor [data-theme="black"] vem junto para o caso de o atributo já estar
+ * no <html> — mesmos valores, só garantindo especificidade. */
+
+:root,
+[data-theme="black"] {
+  /* Preto de verdade, não o azul-ardósia de antes. */
+  --background: #000000;
+  --surface: #0a0a0c;
+  --card: #121216;
+  --card-glass: rgba(18, 18, 22, 0.72);
+
+  --primary: #3b82f6;
+  --secondary: #60a5fa;
+
+  --text: #ffffff;
+  --text-secondary: #a1a1aa;
+
+  --border: #26262e;
+
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+
+  --radius: 18px;
+  --transition: .35s;
+
+  /* --- Fundo artístico (StaticArtBackground) ----------------------------
+   * Ficavam cravados no index.css, o que travava o site no escuro. Agora são
+   * variáveis, e o tema claro sobrescreve. */
+  --art-base: #000000;
+  --art-gradient: linear-gradient(160deg, #05070d 0%, #000000 55%, #04060b 100%);
+  --art-glow-1: rgba(0, 240, 255, 0.16);
+  --art-glow-2: rgba(124, 58, 237, 0.16);
+  --art-glow-3: rgba(0, 255, 140, 0.10);
+  --art-grid-line: rgba(255, 255, 255, 0.035);
+  --art-scanline: rgba(255, 255, 255, 0.022);
+  --art-vignette: rgba(0, 0, 0, 0.72);
+
+  /* Superfícies translúcidas usadas por hover, chips e trilhos. No escuro é
+   * um véu branco; no claro precisa virar véu preto, senão some. */
+  --veil-soft: rgba(255, 255, 255, 0.05);
+  --veil: rgba(255, 255, 255, 0.08);
+  --veil-strong: rgba(255, 255, 255, 0.15);
+
+  /* Controles de vídeo (VideoControlsPanel escreve por cima destes) */
+  --video-opacity: 1;
+  --video-blur: 0px;
+  --video-brightness: 1;
+  --video-saturate: 1;
+  --video-speed: 1;
+  --video-fit: cover;
+  --overlay-bg: rgba(0, 0, 0, 0.35);
+  --overlay-blur: 2px;
+}

@@ -1,6 +1,6 @@
 import { mkdir, writeFile, stat, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
+import { dirname, resolve, sep } from 'node:path';
 import { env } from '../../config/env.js';
 import { ApiError } from '../../utils/apiError.js';
 
@@ -14,7 +14,17 @@ import { ApiError } from '../../utils/apiError.js';
 
 const RAIZ = resolve(process.cwd(), 'uploads');
 
-const caminhoDe = (chave) => resolve(RAIZ, chave);
+// `resolve` obedece `..`: uma chave como `../../.env` sai da pasta uploads/ e
+// vira leitura (stat) ou remoção (unlink) de arquivo arbitrário do disco. O
+// mediaService já recusa chave assim, mas este driver não pode depender disso —
+// quem chamar remover() por outro caminho continua passando por aqui.
+function caminhoDe(chave) {
+  const destino = resolve(RAIZ, String(chave ?? ''));
+  if (destino !== RAIZ && !destino.startsWith(RAIZ + sep)) {
+    throw ApiError.invalido('CHAVE_DE_UPLOAD_INVALIDA', 'Referência de arquivo inválida.');
+  }
+  return destino;
+}
 
 function proibirEmProducao() {
   if (env.ehProducao) {
@@ -71,7 +81,10 @@ export const localStorage = {
     return `${env.API_URL}/uploads/${chave}`;
   },
 
+  // O guarda de produção estava só na leitura e na escrita. Faltando aqui, um
+  // deploy que esquecesse STORAGE_DRIVER=cloudinary ainda apagava do disco.
   async remover(chave) {
+    proibirEmProducao();
     await unlink(caminhoDe(chave)).catch(() => null);
   }
 };

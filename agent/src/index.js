@@ -50,6 +50,7 @@ function lerArgs(argv) {
     else if (a === '--port' || a === '-p') args.porta = valor();
     else if (a === '--baud') args.baud = Number(valor());
     else if (a === '--fps') args.fps = Number(valor());
+    else if (a === '--sensor-slow') args.sensorLento = Number(valor());
     else if (a === '--brightness') args.brilho = Number(valor());
     else if (a === '--rotate' || a === '-r') {
       const bruto = valor();
@@ -74,6 +75,10 @@ Agente da Telinha Turzx 3.5" IPS (480x320)
   --port, -p <porta>    porta serial (COM5, /dev/ttyUSB0...)
   --baud <n>            baud rate (padrão 115200)
   --fps <n>             quadros por segundo (padrão 10)
+  --sensor-slow <ms>    cadência das sondas caras — GPU, temperatura, rede e
+                        disco (padrão 5000). No Windows elas passam de 4 s via
+                        WMI; aumentar aqui devolve fps ao custo de valor mais
+                        velho nesses campos.
   --brightness <0-100>  brilho da telinha. Sem a flag, vale o brilho salvo no
                         manifesto (Painel Clássico); sem ele, 100.
   --rotate, -r <graus>  0 / 90 / 180 / 270 — como a telinha está montada.
@@ -163,8 +168,16 @@ async function carregarFundo(background, pastaDoTema, { largura = LARGURA, altur
   const candidatos = [];
 
   if (background?.arquivo && pastaDoTema) {
-    // Pacote exportado pelo painel: o GIF vem ao lado do .json.
-    candidatos.push(path.resolve(pastaDoTema, background.arquivo));
+    // Pacote exportado pelo painel: o GIF vem ao lado do .json. Como o
+    // manifesto pode ter sido escrito por outra pessoa (tema baixado da
+    // comunidade), o caminho é confinado à pasta do tema — `path.resolve`
+    // obedece `..` e sairia dela sem esta checagem.
+    const alvo = path.resolve(pastaDoTema, background.arquivo);
+    if (alvo === pastaDoTema || alvo.startsWith(pastaDoTema + path.sep)) {
+      candidatos.push(alvo);
+    } else {
+      console.warn(`[fundo] "${background.arquivo}" aponta para fora da pasta do tema — ignorado.`);
+    }
   }
   const nativo = caminhoDoFundo(background, RAIZ_PUBLIC);
   if (nativo) candidatos.push(nativo);
@@ -212,7 +225,10 @@ async function main() {
     tela
   );
 
-  const sensores = new SensorReader({ intervalMs: 1000 });
+  const sensores = new SensorReader({
+    intervalMs: 1000,
+    slowIntervalMs: Number.isFinite(args.sensorLento) && args.sensorLento > 0 ? args.sensorLento : 5000
+  });
   sensores.start();
 
   const renderer = new HudRenderer({ width: tela.largura, height: tela.altura });

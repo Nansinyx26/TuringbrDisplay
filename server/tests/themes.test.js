@@ -195,13 +195,56 @@ describe('temas', () => {
     it('NÃO confia na chave que o cliente inventa', async () => {
       const eu = await conta();
 
+      // Chave bem formada e do próprio dono, mas sem objeto no storage:
+      // a recusa vem do provedor, não da validação de formato.
       const res = await publicar(eu.auth, {
         ...TEMA_NATIVO,
-        fundo: { origem: 'upload', formato: 'gif', assetRef: 'auravision/chave/inventada' }
+        fundo: { origem: 'upload', formato: 'gif', assetRef: `auravision/${eu.id}/nao-existe` }
       });
 
       expect(res.status).toBe(422);
       expect(res.body.erro.codigo).toBe('UPLOAD_NAO_ENCONTRADO');
+    });
+
+    it('não deixa registrar como sua a mídia enviada por outra pessoa', async () => {
+      const dona = await conta({ email: 'dona@exemplo.com', nome: 'Dona da Midia' });
+      const intrusa = await conta({ email: 'intrusa@exemplo.com', nome: 'Intrusa' });
+
+      const credencial = (
+        await request(app).post(API('/uploads/assinar')).set('Authorization', dona.auth).send({ tipo: 'gif' })
+      ).body.dados;
+      storage.simularUploadDoBrowser(credencial.chave);
+
+      const res = await publicar(intrusa.auth, {
+        ...TEMA_NATIVO,
+        fundo: { origem: 'upload', formato: 'gif', assetRef: credencial.chave }
+      });
+
+      expect(res.status).toBe(422);
+      expect(res.body.erro.codigo).toBe('CHAVE_DE_UPLOAD_INVALIDA');
+      // E o arquivo da dona continua no storage: a recusa acontece ANTES de
+      // qualquer chamada de remover() no provedor.
+      expect(storage.objetos.has(credencial.chave)).toBe(true);
+      expect(await Asset.countDocuments()).toBe(0);
+    });
+
+    it('recusa chave com travessia de caminho', async () => {
+      const eu = await conta();
+
+      for (const assetRef of [
+        `auravision/${eu.id}/../../../../etc/passwd`,
+        `../../${eu.id}/fuga`,
+        `auravision/${eu.id}/x?rm=1`,
+        `/etc/${eu.id}/passwd`
+      ]) {
+        const res = await publicar(eu.auth, {
+          ...TEMA_NATIVO,
+          fundo: { origem: 'upload', formato: 'gif', assetRef }
+        });
+
+        expect(res.status).toBe(422);
+        expect(res.body.erro.codigo).toBe('CHAVE_DE_UPLOAD_INVALIDA');
+      }
     });
 
     it('marca aviso em vez de rejeitar quando a resolução não é 480x320', async () => {

@@ -48,10 +48,53 @@ export function assinarUpload({ ownerId, tipo, papel = 'midia' }) {
   return { ...credencial, bytesMaximos, papel };
 }
 
+// --- validação da chave -----------------------------------------------------
+// A chave é MINTADA aqui em assinarUpload, sempre com o id do dono dentro. Na
+// confirmação, porém, ela volta pelo corpo da requisição (`assetRef`/`capaRef`,
+// validados só como string de até 300 chars) — e nada conferia se era mesmo a
+// chave de um envio daquela pessoa. Sem esta checagem, quem estiver logado
+// consegue:
+//   • registrar como seu o arquivo de OUTRO usuário, passando a chave dele;
+//   • apagar o arquivo alheio do provedor, já que a recusa por mime/tamanho
+//     chama remover(chave) logo em seguida;
+//   • com STORAGE_DRIVER=local, escapar da pasta uploads/ por `..` — o driver
+//     resolve a chave direto contra a raiz, então unlink() atingia qualquer
+//     caminho do disco.
+const CHAVE_VALIDA = /^[A-Za-z0-9][A-Za-z0-9/_.-]*$/;
+
+export function validarChaveDoDono(chave, ownerId) {
+  const valor = String(chave ?? '');
+  const segmentos = valor.split('/');
+
+  const formatoOk =
+    valor.length > 0 &&
+    valor.length <= 300 &&
+    CHAVE_VALIDA.test(valor) &&
+    !segmentos.includes('..') &&
+    !segmentos.includes('');
+
+  // Todo driver põe o id do dono como um segmento (local: `<id>/…`; cloudinary
+  // e s3: `auravision/<id>/…`). Exigir esse segmento amarra a chave a quem está
+  // pedindo sem o mediaService precisar saber de qual driver ela veio.
+  const doDono = segmentos.includes(String(ownerId));
+
+  if (!formatoOk || !doDono) {
+    throw ApiError.invalido(
+      'CHAVE_DE_UPLOAD_INVALIDA',
+      'Esta referência de arquivo não corresponde a um envio seu. Envie o arquivo de novo.'
+    );
+  }
+
+  return valor;
+}
+
 // --- confirmação e criação do Asset ----------------------------------------
 // O cliente manda só a chave que o storage devolveu. Tudo o que vira Asset é
 // lido do provedor.
-export async function confirmarERegistrar({ ownerId, chave, tipo, papel = 'midia' }) {
+export async function confirmarERegistrar({ ownerId, chave: chaveBruta, tipo, papel = 'midia' }) {
+  // Antes de qualquer ida ao provedor: chave que não é deste dono nem chega lá.
+  const chave = validarChaveDoDono(chaveBruta, ownerId);
+
   // Falha do provedor não pode virar 500: chave inventada pelo cliente é erro
   // dele, não nosso. Cada driver pode falhar de um jeito, então normalizamos
   // aqui em vez de confiar que todos lancem ApiError.

@@ -147,9 +147,18 @@ export function manifestoParaTema(manifest, { largura = 480, altura = 320, rotac
   };
 }
 
+// O manifesto NÃO é confiável: ele chega de um tema baixado da comunidade, ou
+// seja, escrito por outra pessoa. Um `id` como `../../../../algo` sairia da
+// pasta public/ ao ser interpolado no caminho. Os ids do pacote nativo são
+// sempre minúsculas-com-hífen (ver src/services/mediaCatalog.js), então exigir
+// esse formato não recusa nenhum tema legítimo.
+const ID_DE_CENA = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
 /** Resolve o arquivo de fundo dentro do pacote nativo (public/). */
 export function caminhoDoFundo(background, raizPublic) {
   if (!background?.id) return null;
+  if (!ID_DE_CENA.test(String(background.id))) return null;
+
   const porTipo = { gif: ['gifs', 'gif'], mp4: ['videos', 'mp4'], image: ['images', 'jpg'] };
   const [pasta, ext] = porTipo[background.tipo] || porTipo.gif;
   return `${raizPublic}/${pasta}/${background.id}.${ext}`;

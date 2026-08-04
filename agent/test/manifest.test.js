@@ -114,6 +114,25 @@ test('fundo é resolvido na pasta certa do pacote nativo', () => {
   assert.equal(caminhoDoFundo({}, '/p'), null);
 });
 
+test('id de cena com travessia de caminho é recusado, não interpolado', () => {
+  // O manifesto vem de um tema baixado da comunidade: quem o escreveu não é
+  // quem roda o agente. Um id com `..` sairia da pasta public/.
+  for (const id of [
+    '../../../../etc/passwd',
+    '..',
+    'cyber/../../segredo',
+    '/etc/passwd',
+    'C:\\Windows\\win.ini',
+    'cyber city',
+    'CYBER-CITY'
+  ]) {
+    assert.equal(caminhoDoFundo({ id, tipo: 'gif' }, '/p'), null, `deveria recusar: ${id}`);
+  }
+
+  // E os ids reais do pacote continuam passando.
+  assert.equal(caminhoDoFundo({ id: 'arc-reactor-gold', tipo: 'gif' }, '/p'), '/p/gifs/arc-reactor-gold.gif');
+});
+
 test('snapshot expõe os campos com os nomes do painel', () => {
   const brutos = {
     cpuLoad: 42, cpuTemp: 61, cpuSpeed: 4.2,

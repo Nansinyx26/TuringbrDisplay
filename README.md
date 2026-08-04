@@ -221,6 +221,16 @@ node src/index.js --simulate --theme tema.json --frames 40 --out telinha.png
 | `--rotate <graus>` | 0/90/180/270 — sobrepõe a orientação salva no manifesto |
 | `--out <png>` | grava o que a telinha está mostrando (modo simulado) |
 | `--frames <n>` | para depois de N quadros — é o que a CI usa |
+| `--sensor-slow <ms>` | cadência das sondas caras (padrão 5000) — veja abaixo |
+
+**Cadência dos sensores**: nem toda sonda custa o mesmo. No Windows, `graphics`
+(GPU) leva ~2 s, `networkStats` chega a 4 s e `cpuTemperature` ~0,8 s, todas via
+WMI; CPU e RAM saem em milissegundos. Por isso as caras rodam num tier próprio a
+cada `--sensor-slow` ms e nenhuma rodada começa com outra em andamento — sem
+essa separação as amostras se empilhavam (uma leitura de 4 s disparada a cada
+1 s), os processos do WMI tomavam a CPU e o laço de render caía de 10 fps para
+**0,2 fps**, deixando a telinha praticamente congelada. Aumentar o valor devolve
+um pouco de fps ao custo de GPU/temperatura/rede mais velhas na tela.
 
 **Nomes de sensor**: o painel fala `cpuUsage`, `netDl`, `diskUsage`; o leitor do
 agente fala `cpuLoad`, `netDown`, `diskPercent`. `agent/src/sensorMap.js` traduz
